@@ -1,0 +1,682 @@
+package com.watersort.game.hub
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.watersort.game.BuildConfig
+import com.watersort.game.data.CollectionStorage
+import com.watersort.game.data.ControlSizeTier
+import com.watersort.game.data.ResumePolicy
+import com.watersort.game.engine.AppThemeStyle
+import com.watersort.game.ui.theme.GameThemePalette
+import com.watersort.game.ui.theme.paletteFor
+
+/**
+ * Adaptive Offline Mini-Game Collection Hub:
+ * - Phone Portrait: 2-column compact grid
+ * - Phone Landscape: 3-column wide grid
+ * - Tablet (PAD) Portrait: 3-column spacious cards with larger icons & typography
+ * - Tablet (PAD) Landscape: Split Navigation Rail (left) + 3-column Gallery (right)
+ */
+@Composable
+fun GameHubScreen(
+    waterSortLatestLevel: Int,
+    waterSortTotalStars: Int,
+    waterSortTutorialDone: Boolean,
+    waterSortHasSnapshot: Boolean,
+    collectionStorage: CollectionStorage,
+    themeStyle: AppThemeStyle,
+    controlSizeTier: ControlSizeTier,
+    resumePolicy: ResumePolicy,
+    soundEnabled: Boolean,
+    hapticsEnabled: Boolean,
+    onSelectTheme: (AppThemeStyle) -> Unit,
+    onSelectControlSize: (ControlSizeTier) -> Unit,
+    onSelectResumePolicy: (ResumePolicy) -> Unit,
+    onToggleSound: (Boolean) -> Unit,
+    onToggleHaptics: (Boolean) -> Unit,
+    onLaunchGame: (gameId: String, forceTutorial: Boolean) -> Unit
+) {
+    val palette = remember(themeStyle) { paletteFor(themeStyle) }
+    val windowInfo = rememberAdaptiveWindowInfo(controlSizeTier)
+    var selectedCategory by remember { mutableStateOf(GameCategory.ALL) }
+    var previewRulesGame by remember { mutableStateOf<MiniGameDescriptor?>(null) }
+    var showHubSettings by remember { mutableStateOf(false) }
+
+    val filteredGames = remember(selectedCategory) {
+        if (selectedCategory == GameCategory.ALL) MiniGameCatalog.allGames
+        else MiniGameCatalog.allGames.filter { it.category == selectedCategory }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(palette.backgroundTop, palette.backgroundMid, palette.backgroundBottom)
+                )
+            )
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(palette.ambientOrb1, Color.Transparent),
+                    center = Offset(size.width * 0.16f, size.height * 0.12f),
+                    radius = size.width * 0.72f
+                ),
+                center = Offset(size.width * 0.16f, size.height * 0.12f),
+                radius = size.width * 0.72f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(palette.ambientOrb2, Color.Transparent),
+                    center = Offset(size.width * 0.88f, size.height * 0.76f),
+                    radius = size.width * 0.72f
+                ),
+                center = Offset(size.width * 0.88f, size.height * 0.76f),
+                radius = size.width * 0.72f
+            )
+        }
+
+        if (windowInfo.useTabletNavRail) {
+            // ---- TABLET (PAD) LANDSCAPE SPLIT RAIL LAYOUT ----
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                // Left Navigation Rail
+                Column(
+                    modifier = Modifier
+                        .width(240.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(palette.surfaceGlass)
+                        .border(1.2.dp, palette.surfaceBorder, RoundedCornerShape(26.dp))
+                        .verticalScroll(rememberScrollState())
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "🎮 离线小游戏合集",
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = palette.textPrimary
+                    )
+                    Text(
+                        text = "PAD 宽屏版 · v${BuildConfig.VERSION_NAME}",
+                        fontSize = 12.sp,
+                        color = palette.accentPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("游戏分类", fontSize = 13.sp, color = palette.textSecondary, fontWeight = FontWeight.SemiBold)
+                    GameCategory.entries.forEach { cat ->
+                        ErgonomicActionButton(
+                            text = cat.label,
+                            palette = palette,
+                            windowInfo = windowInfo,
+                            highlighted = selectedCategory == cat,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { selectedCategory = cat }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    ErgonomicActionButton(
+                        text = "🔘 按键：${controlSizeTier.label}",
+                        palette = palette,
+                        windowInfo = windowInfo,
+                        highlighted = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { onSelectControlSize(controlSizeTier.next()) }
+                    )
+                    ErgonomicActionButton(
+                        text = "⚙ 全局设置",
+                        palette = palette,
+                        windowInfo = windowInfo,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { showHubSettings = true }
+                    )
+                }
+
+                // Right Wide Gallery
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(windowInfo.hubGridColumns),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    items(filteredGames, key = { it.id }) { game ->
+                        val (progressLabel, hasSnap) = resolveCardBadge(
+                            game = game,
+                            waterSortLatestLevel = waterSortLatestLevel,
+                            waterSortTotalStars = waterSortTotalStars,
+                            waterSortTutorialDone = waterSortTutorialDone,
+                            waterSortHasSnapshot = waterSortHasSnapshot,
+                            collectionStorage = collectionStorage
+                        )
+                        ArcadeGameGridCard(
+                            game = game,
+                            progressLabel = progressLabel,
+                            hasSavedSnapshot = hasSnap,
+                            windowInfo = windowInfo,
+                            palette = palette,
+                            onPlay = { onLaunchGame(game.id, false) },
+                            onOpenRules = { previewRulesGame = game }
+                        )
+                    }
+                }
+            }
+        } else {
+            // ---- PHONE (PORTRAIT/LANDSCAPE) & TABLET PORTRAIT LAYOUT ----
+            val cols = windowInfo.hubGridColumns
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(cols),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+                contentPadding = PaddingValues(
+                    horizontal = windowInfo.horizontalPadding,
+                    vertical = if (windowInfo.isLandscape) 10.dp else 16.dp
+                ),
+                horizontalArrangement = Arrangement.spacedBy(if (windowInfo.isTablet) 14.dp else 12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (windowInfo.isTablet) 14.dp else 12.dp)
+            ) {
+                item(span = { GridItemSpan(cols) }) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "🎮 离线小游戏合集",
+                                    fontSize = if (windowInfo.isTablet) 26.sp else 21.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "v${BuildConfig.VERSION_NAME}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(palette.accentPrimary.copy(alpha = 0.85f))
+                                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = "12 款全离线 · 残局续玩 · 自由选关 · 适老大按键",
+                                fontSize = if (windowInfo.isTablet) 13.5.sp else 11.5.sp,
+                                color = palette.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        SmallGlassCircleButton(
+                            label = "⚙",
+                            palette = palette,
+                            sizeDp = windowInfo.headerIconSize,
+                            onClick = { showHubSettings = true }
+                        )
+                    }
+                }
+
+                item(span = { GridItemSpan(cols) }) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        GameCategory.entries.forEach { cat ->
+                            GlassChipButton(
+                                text = cat.label,
+                                selected = selectedCategory == cat,
+                                palette = palette,
+                                onClick = { selectedCategory = cat }
+                            )
+                        }
+                    }
+                }
+
+                items(filteredGames, key = { it.id }) { game ->
+                    val (progressLabel, hasSnap) = resolveCardBadge(
+                        game = game,
+                        waterSortLatestLevel = waterSortLatestLevel,
+                        waterSortTotalStars = waterSortTotalStars,
+                        waterSortTutorialDone = waterSortTutorialDone,
+                        waterSortHasSnapshot = waterSortHasSnapshot,
+                        collectionStorage = collectionStorage
+                    )
+                    ArcadeGameGridCard(
+                        game = game,
+                        progressLabel = progressLabel,
+                        hasSavedSnapshot = hasSnap,
+                        windowInfo = windowInfo,
+                        palette = palette,
+                        onPlay = { onLaunchGame(game.id, false) },
+                        onOpenRules = { previewRulesGame = game }
+                    )
+                }
+            }
+        }
+
+        val rulesTarget = previewRulesGame
+        if (rulesTarget != null) {
+            SharedGameGuideSheet(
+                game = rulesTarget,
+                palette = palette,
+                onStartTutorial = { onLaunchGame(rulesTarget.id, true) },
+                onDismiss = { previewRulesGame = null }
+            )
+        }
+
+        if (showHubSettings) {
+            HubGlobalSettingsSheet(
+                palette = palette,
+                themeStyle = themeStyle,
+                controlSizeTier = controlSizeTier,
+                resumePolicy = resumePolicy,
+                soundEnabled = soundEnabled,
+                hapticsEnabled = hapticsEnabled,
+                onSelectTheme = onSelectTheme,
+                onSelectControlSize = onSelectControlSize,
+                onSelectResumePolicy = onSelectResumePolicy,
+                onToggleSound = onToggleSound,
+                onToggleHaptics = onToggleHaptics,
+                onDismiss = { showHubSettings = false }
+            )
+        }
+    }
+}
+
+private fun resolveCardBadge(
+    game: MiniGameDescriptor,
+    waterSortLatestLevel: Int,
+    waterSortTotalStars: Int,
+    waterSortTutorialDone: Boolean,
+    waterSortHasSnapshot: Boolean,
+    collectionStorage: CollectionStorage
+): Pair<String, Boolean> {
+    if (game.id == MiniGameCatalog.ID_WATER_SORT) {
+        val label = if (waterSortTutorialDone) {
+            "最新第 $waterSortLatestLevel 关 · ★$waterSortTotalStars"
+        } else "含互动新手教程"
+        return label to waterSortHasSnapshot
+    }
+
+    val hasSnap = collectionStorage.loadSnapshot(game.id) != null
+    val label = when (game.id) {
+        MiniGameCatalog.ID_LINKLINK,
+        MiniGameCatalog.ID_MATCH3 -> {
+            val latest = collectionStorage.getLatestProgressStage(game.id, 1)
+            val best = collectionStorage.getBestScore(game.id)
+            when {
+                !collectionStorage.isTutorialDone(game.id) && latest == 1 && best == 0 -> "含互动新手教程"
+                best > 0 -> "最新第 $latest 关 · 最高 $best"
+                else -> "最新进度：第 $latest 关"
+            }
+        }
+
+        MiniGameCatalog.ID_KLOTSKI -> {
+            val cleared = collectionStorage.getClearedStages(game.id).size
+            val latest = collectionStorage.getLatestProgressStage(game.id, 0) + 1
+            if (!collectionStorage.isTutorialDone(game.id) && cleared == 0) "含互动新手教程"
+            else "第 $latest 局 · 已通 $cleared/8"
+        }
+
+        MiniGameCatalog.ID_2048,
+        MiniGameCatalog.ID_WATERMELON,
+        MiniGameCatalog.ID_TETRIS,
+        MiniGameCatalog.ID_SNAKE,
+        MiniGameCatalog.ID_MEMORY -> {
+            val best = collectionStorage.getBestScore(game.id)
+            if (best > 0) "最高 $best 分" else if (collectionStorage.isTutorialDone(game.id)) "已学会 · 开玩" else "含互动新手教程"
+        }
+
+        else -> {
+            val wins = collectionStorage.getWins(game.id)
+            if (wins > 0) "已通关 $wins 局" else if (collectionStorage.isTutorialDone(game.id)) "已学会 · 开玩" else "含互动新手教程"
+        }
+    }
+    return label to hasSnap
+}
+
+@Composable
+private fun ArcadeGameGridCard(
+    game: MiniGameDescriptor,
+    progressLabel: String,
+    hasSavedSnapshot: Boolean,
+    windowInfo: AdaptiveWindowInfo,
+    palette: GameThemePalette,
+    onPlay: () -> Unit,
+    onOpenRules: () -> Unit
+) {
+    val iconSize = if (windowInfo.isTablet) 58.dp else 50.dp
+    val titleSp = if (windowInfo.isTablet || windowInfo.seniorMode) 17.5.sp else 16.sp
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(palette.surfaceGlass)
+            .border(1.2.dp, palette.surfaceBorder, RoundedCornerShape(22.dp))
+            .bouncyClickable(onClick = onPlay)
+            .padding(if (windowInfo.isTablet) 16.dp else 13.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(iconSize)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Brush.linearGradient(listOf(game.accentStart, game.accentEnd))),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = game.iconEmoji, fontSize = if (windowInfo.isTablet) 31.sp else 27.sp)
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (hasSavedSnapshot) {
+                    Text(
+                        text = "有残局",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF1E1B4B),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFFFDE047))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(if (windowInfo.seniorMode) 36.dp else 32.dp)
+                        .clip(CircleShape)
+                        .background(palette.surfaceGlass)
+                        .border(1.dp, palette.surfaceBorder, CircleShape)
+                        .clickable(onClick = onOpenRules),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "?",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = palette.textPrimary
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = game.title,
+            fontSize = titleSp,
+            fontWeight = FontWeight.ExtraBold,
+            color = palette.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = game.subtitle,
+            fontSize = if (windowInfo.seniorMode) 12.5.sp else 11.5.sp,
+            color = palette.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(game.accentStart.copy(alpha = 0.22f), game.accentEnd.copy(alpha = 0.22f))
+                    )
+                )
+                .padding(horizontal = 8.dp, vertical = 5.dp)
+        ) {
+            Text(
+                text = progressLabel,
+                fontSize = if (windowInfo.seniorMode) 12.sp else 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HubGlobalSettingsSheet(
+    palette: GameThemePalette,
+    themeStyle: AppThemeStyle,
+    controlSizeTier: ControlSizeTier,
+    resumePolicy: ResumePolicy,
+    soundEnabled: Boolean,
+    hapticsEnabled: Boolean,
+    onSelectTheme: (AppThemeStyle) -> Unit,
+    onSelectControlSize: (ControlSizeTier) -> Unit,
+    onSelectResumePolicy: (ResumePolicy) -> Unit,
+    onToggleSound: (Boolean) -> Unit,
+    onToggleHaptics: (Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetBg = if (palette.isDark) Color(0xFF141D3D) else Color(0xFFFFF8F2)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = sheetBg
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp)
+                .padding(bottom = 30.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = "合集全局设置 (v${BuildConfig.VERSION_NAME})",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = palette.textPrimary
+            )
+
+            Text(
+                text = "🔘 适老化按键大小挡位（当前：${controlSizeTier.label}）",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = palette.textPrimary
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                ControlSizeTier.entries.forEach { tier ->
+                    GlassChipButton(
+                        text = tier.label,
+                        selected = controlSizeTier == tier,
+                        palette = palette,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onSelectControlSize(tier) }
+                    )
+                }
+            }
+            Text(
+                text = "小号精致紧凑，中号标准舒适，大号适合长辈日常，超大号提供最大触控区与特大字号。",
+                fontSize = 12.sp,
+                color = palette.textSecondary
+            )
+
+            HubSwitchRow(
+                title = "🔊 游戏音效",
+                subtitle = "全合集通用点击、合成与通关音效",
+                checked = soundEnabled,
+                palette = palette,
+                onCheckedChange = onToggleSound
+            )
+            HubSwitchRow(
+                title = "📳 震动反馈",
+                subtitle = "按键与过关轻触震动",
+                checked = hapticsEnabled,
+                palette = palette,
+                onCheckedChange = onToggleHaptics
+            )
+
+            Text(
+                text = "💾 残局续玩提醒方式",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = palette.textPrimary
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ResumePolicy.entries.forEach { p ->
+                    GlassChipButton(
+                        text = p.label,
+                        selected = resumePolicy == p,
+                        palette = palette,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onSelectResumePolicy(p) }
+                    )
+                }
+            }
+            Text(
+                text = resumePolicy.desc,
+                fontSize = 12.sp,
+                color = palette.textSecondary
+            )
+
+            Text(
+                text = "🎨 界面主题风格",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = palette.textPrimary
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AppThemeStyle.entries.forEach { st ->
+                    GlassChipButton(
+                        text = st.displayName,
+                        selected = themeStyle == st,
+                        palette = palette,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onSelectTheme(st) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HubSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    palette: GameThemePalette,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(palette.surfaceGlass)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+            Text(subtitle, fontSize = 12.sp, color = palette.textSecondary)
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = palette.accentPrimary
+            )
+        )
+    }
+}

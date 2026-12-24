@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Bottom Crimson liquid -->
+    <path
+        android:fillColor="#FF3B5C"
+        android:pathData="M41,66 L67,66 L67,72 C67,79.2 61.2,85 54,85 C46.8,85 41,79.2 41,72 Z" />
+    <!-- Middle Sunshine liquid -->
+    <path
+        android:fillColor="#FFC928"
+        android:pathData="M41,53 L67,53 L67,66.5 L41,66.5 Z" />
+    <!-- Top Azure liquid -->
+    <path
+        android:fillColor="#2196F3"
+        android:pathData="M41,40 L67,40 L67,53.5 L41,53.5 Z" />
+    <!-- Glass tube outline -->
+    <path
+        android:strokeColor="#F8FAFC"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M40,29 L40,72 C40,79.7 46.3,86 54,86 C61.7,86 68,79.7 68,72 L68,29" />
+    <!-- Glass flared rim -->
+    <path
+        android:strokeColor="#F8FAFC"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M36,28 L72,28" />
+    <!-- Glossy left highlight -->
+    <path
+        android:strokeColor="#80FFFFFF"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M45,35 L45,70" />
+    <!-- Sparkle star -->
+    <path
+        android:fillColor="#FFE066"
+        android:pathData="M78,26 L80,31 L85,33 L80,35 L78,40 L76,35 L71,33 L76,31 Z" />
+</vector>

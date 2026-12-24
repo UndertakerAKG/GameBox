@@ -1,0 +1,252 @@
+package com.watersort.game
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.watersort.game.audio.SoundEffectsManager
+import com.watersort.game.data.AppUpgradeManager
+import com.watersort.game.data.CollectionStorage
+import com.watersort.game.games.game2048.Game2048Screen
+import com.watersort.game.games.gomoku.GomokuGameScreen
+import com.watersort.game.games.klotski.KlotskiGameScreen
+import com.watersort.game.games.linklink.LinkLinkGameScreen
+import com.watersort.game.games.match3.Match3GameScreen
+import com.watersort.game.games.memory.MemoryGameScreen
+import com.watersort.game.games.minesweeper.MinesweeperGameScreen
+import com.watersort.game.games.snake.SnakeGameScreen
+import com.watersort.game.games.sudoku.SudokuGameScreen
+import com.watersort.game.games.tetris.TetrisGameScreen
+import com.watersort.game.games.watermelon.WatermelonGameScreen
+import com.watersort.game.hub.GameHubScreen
+import com.watersort.game.hub.MiniGameCatalog
+import com.watersort.game.ui.WaterSortGameScreen
+import com.watersort.game.ui.WaterSortViewModel
+import com.watersort.game.ui.theme.WaterSortTheme
+import com.watersort.game.ui.theme.paletteFor
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        AppUpgradeManager.runMigrationsIfNeeded(applicationContext)
+        enableEdgeToEdge()
+        setContent {
+            WaterSortTheme {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    OfflineMiniGameCollectionApp()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OfflineMiniGameCollectionApp(
+    waterSortViewModel: WaterSortViewModel = viewModel()
+) {
+    val context = LocalContext.current.applicationContext
+    val collectionStorage = remember { CollectionStorage(context) }
+    val sharedAudio = remember { SoundEffectsManager(context) }
+
+    DisposableEffect(Unit) {
+        onDispose { sharedAudio.release() }
+    }
+
+    var activeGameId by rememberSaveable { mutableStateOf<String?>(null) }
+    var launchWithTutorial by rememberSaveable { mutableStateOf(false) }
+
+    var controlSizeTier by remember { mutableStateOf(collectionStorage.controlSizeTier) }
+    var resumePolicy by remember { mutableStateOf(collectionStorage.resumePolicy) }
+
+    val waterSortState by waterSortViewModel.uiState.collectAsStateWithLifecycle()
+    val palette = remember(waterSortState.themeStyle) { paletteFor(waterSortState.themeStyle) }
+
+    LaunchedEffect(waterSortState.soundEnabled, waterSortState.hapticsEnabled) {
+        sharedAudio.soundEnabled = waterSortState.soundEnabled
+        sharedAudio.hapticsEnabled = waterSortState.hapticsEnabled
+    }
+
+    val backToHub: () -> Unit = {
+        activeGameId = null
+        launchWithTutorial = false
+    }
+
+    Crossfade(targetState = activeGameId, label = "collectionRoute") { currentId ->
+        when (currentId) {
+            MiniGameCatalog.ID_WATER_SORT -> WaterSortGameScreen(
+                viewModel = waterSortViewModel,
+                controlSizeTier = controlSizeTier,
+                resumePolicy = resumePolicy,
+                onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
+                onBackToHub = backToHub
+            )
+
+            MiniGameCatalog.ID_2048 -> Game2048Screen(
+                palette = palette,
+                storage = collectionStorage,
+                audio = sharedAudio,
+                controlSizeTier = controlSizeTier,
+                resumePolicy = resumePolicy,
+                onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
+                startInTutorial = launchWithTutorial,
+                onBackToHub = backToHub
+            )
+
+            MiniGameCatalog.ID_SUDOKU -> SudokuGameScreen(
+                palette = palette,
+                storage = collectionStorage,
+                audio = sharedAudio,
+                controlSizeTier = controlSizeTier,
+                resumePolicy = resumePolicy,
+                onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
+                startInTutorial = launchWithTutorial,
+                onBackToHub = backToHub
+            )
+
+            MiniGameCatalog.ID_MINESWEEPER -> MinesweeperGameScreen(
+                palette = palette,
+                storage = collectionStorage,
+                audio = sharedAudio,
+                controlSizeTier = controlSizeTier,
+                resumePolicy = resumePolicy,
+                onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
+                startInTutorial = launchWithTutorial,
+                onBackToHub = backToHub
+            )
+
+            MiniGameCatalog.ID_KLOTSKI -> KlotskiGameScreen(
+                palette = palette,
+                storage = collectionStorage,
+                audio = sharedAudio,
+                controlSizeTier = controlSizeTier,
+                resumePolicy = resumePolicy,
+                onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
+                startInTutorial = launchWithTutorial,
+                onBackToHub = backToHub
+            )
+
+            MiniGameCatalog.ID_WATERMELON -> WatermelonGameScreen(
+                palette = palette,
+                storage = collectionStorage,
+                audio = sharedAudio,
+                controlSizeTier = controlSizeTier,
+                resumePolicy = resumePolicy,
+                onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
+                startInTutorial = launchWithTutorial,
+                onBackToHub = backToHub
+            )
+
+            MiniGameCatalog.ID_TETRIS -> TetrisGameScreen(
+                palette = palette,
+                storage = collectionStorage,
+                audio = sharedAudio,
+                controlSizeTier = controlSizeTier,
+                resumePolicy = resumePolicy,
+                onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
+                startInTutorial = launchWithTutorial,
+                onBackToHub = backToHub
+            )
+
+            MiniGameCatalog.ID_LINKLINK -> LinkLinkGameScreen(
+                palette = palette,
+                storage = collectionStorage,
+                audio = sharedAudio,
+                controlSizeTier = controlSizeTier,
+                resumePolicy = resumePolicy,
+                onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
+                startInTutorial = launchWithTutorial,
+                onBackToHub = backToHub
+            )
+
+            MiniGameCatalog.ID_GOMOKU -> GomokuGameScreen(
+                palette = palette,
+                storage = collectionStorage,
+                audio = sharedAudio,
+                controlSizeTier = controlSizeTier,
+                resumePolicy = resumePolicy,
+                onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
+                startInTutorial = launchWithTutorial,
+                onBackToHub = backToHub
+            )
+
+            MiniGameCatalog.ID_SNAKE -> SnakeGameScreen(
+                palette = palette,
+                storage = collectionStorage,
+                audio = sharedAudio,
+                controlSizeTier = controlSizeTier,
+                resumePolicy = resumePolicy,
+                onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
+                startInTutorial = launchWithTutorial,
+                onBackToHub = backToHub
+            )
+
+            MiniGameCatalog.ID_MEMORY -> MemoryGameScreen(
+                palette = palette,
+                storage = collectionStorage,
+                audio = sharedAudio,
+                controlSizeTier = controlSizeTier,
+                resumePolicy = resumePolicy,
+                onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
+                startInTutorial = launchWithTutorial,
+                onBackToHub = backToHub
+            )
+
+            MiniGameCatalog.ID_MATCH3 -> Match3GameScreen(
+                palette = palette,
+                storage = collectionStorage,
+                audio = sharedAudio,
+                controlSizeTier = controlSizeTier,
+                resumePolicy = resumePolicy,
+                onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
+                startInTutorial = launchWithTutorial,
+                onBackToHub = backToHub
+            )
+
+            else -> GameHubScreen(
+                waterSortLatestLevel = waterSortState.maxUnlockedLevel,
+                waterSortTotalStars = waterSortState.totalStars,
+                waterSortTutorialDone = waterSortState.tutorialCompletedOnce,
+                waterSortHasSnapshot = waterSortViewModel.hasSavedSnapshot(),
+                collectionStorage = collectionStorage,
+                themeStyle = waterSortState.themeStyle,
+                controlSizeTier = controlSizeTier,
+                resumePolicy = resumePolicy,
+                soundEnabled = waterSortState.soundEnabled,
+                hapticsEnabled = waterSortState.hapticsEnabled,
+                onSelectTheme = { waterSortViewModel.setThemeStyle(it) },
+                onSelectControlSize = { tier ->
+                    controlSizeTier = tier
+                    collectionStorage.controlSizeTier = tier
+                },
+                onSelectResumePolicy = { p ->
+                    resumePolicy = p
+                    collectionStorage.resumePolicy = p
+                },
+                onToggleSound = { waterSortViewModel.toggleSound(it) },
+                onToggleHaptics = { waterSortViewModel.toggleHaptics(it) },
+                onLaunchGame = { gameId, forceTutorial ->
+                    if (gameId == MiniGameCatalog.ID_WATER_SORT) {
+                        waterSortViewModel.enterWaterSort(forceTutorial = forceTutorial, resumePolicy = resumePolicy)
+                    }
+                    launchWithTutorial = forceTutorial
+                    activeGameId = gameId
+                }
+            )
+        }
+    }
+}
