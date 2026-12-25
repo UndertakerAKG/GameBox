@@ -201,4 +201,38 @@ class AllMiniGamesEngineTest {
             }
         }
     }
+
+    @Test
+    fun watermelon_tilt_gravity_and_shake_rearrange_work_safely() {
+        val eng = WatermelonPhysicsEngine()
+        eng.reset(tutorial = false)
+        eng.restore(
+            savedScore = 50,
+            savedBodies = listOf(
+                Triple(0, 0.25f, 1.20f),
+                Triple(1, 0.50f, 1.15f),
+                Triple(2, 0.75f, 1.10f),
+                Triple(3, 0.45f, 0.90f)
+            )
+        )
+        val initialXSum = eng.bodies.sumOf { it.x.toDouble() }
+        // Tilt right should pull fruits rightward
+        eng.setTiltGravity(tiltXNorm = 0.85f, tiltYNorm = 1.0f)
+        repeat(25) { eng.step(0.016f) }
+        val tiltedXSum = eng.bodies.sumOf { it.x.toDouble() }
+        assertTrue("Expected rightward tilt gravity to shift fruits right", tiltedXSum > initialXSum + 0.05)
+
+        // Shake rearrange keeps fruit count intact, imparts upward velocity, stays within bounds & enables grace timer
+        val countBefore = eng.bodies.size
+        assertTrue(eng.rearrangeByShake(Random(42)))
+        assertEquals(countBefore, eng.bodies.size)
+        assertTrue(eng.shakeGraceTimer >= 2.0f)
+        assertTrue(eng.jarShakeTimer > 0f)
+        for (b in eng.bodies) {
+            val r = com.watersort.game.games.watermelon.WATERMELON_TIERS[b.tier].radiusNorm
+            assertTrue("Fruit x out of bounds: ${b.x}", b.x >= r - 0.005f && b.x <= WatermelonPhysicsEngine.WORLD_W - r + 0.005f)
+            assertTrue("Fruit y out of bounds: ${b.y}", b.y >= WatermelonPhysicsEngine.DANGER_Y && b.y <= WatermelonPhysicsEngine.WORLD_H - r + 0.005f)
+            assertTrue("Expected upward bounce vy < 0, got ${b.vy}", b.vy < 0f)
+        }
+    }
 }

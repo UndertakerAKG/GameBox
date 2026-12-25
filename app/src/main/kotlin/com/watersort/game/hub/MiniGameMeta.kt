@@ -131,7 +131,7 @@ object MiniGameCatalog {
     val watermelonGame = MiniGameDescriptor(
         id = ID_WATERMELON,
         title = "合成大西瓜",
-        subtitle = "物理碰撞 · 魔性解压",
+        subtitle = "物理重力 · 摇晃重排 · 魔性解压",
         category = GameCategory.ARCADE,
         iconEmoji = "🍉",
         accentStart = Color(0xFF22C55E),
@@ -139,9 +139,10 @@ object MiniGameCatalog {
         rules = listOf(
             GameRuleStep("🎯", "瞄准落果", "左右拖动调整落点，松手让水果在真实重力下自由掉落与滚动。"),
             GameRuleStep("🍇", "同果升级", "两个相同水果相撞会立刻合体升级：葡萄→樱桃→橘子→柠檬→猕猴桃→番茄→水蜜桃→菠萝→椰子→半瓜→大西瓜！"),
+            GameRuleStep("📳", "重力感应 & 摇晃重排", "倾斜手机/平板可实时改变重力方向让水果滚动；用力摇晃手机（或点「摇一摇重排」）可瞬间打散重排水果解救卡局！"),
             GameRuleStep("⚠️", "谨防溢出", "注意顶部虚线警戒线，水果堆叠超过警戒线停留过久游戏就会结束。")
         ),
-        tips = listOf("尽量让大水果靠边或靠底，小水果放一侧，避免小果夹在大果之间挡路！")
+        tips = listOf("小水果夹在大水果中间挡路时，轻轻倾斜或摇晃手机就能把它们重新理顺！", "平板放桌面上时也可以直接点击「摇一摇重排」按钮。")
     )
 
     val tetrisGame = MiniGameDescriptor(

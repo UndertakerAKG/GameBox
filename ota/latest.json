@@ -1,13 +1,13 @@
 {
-  "tagName": "v2.7.0",
-  "versionCode": 12,
-  "title": "v2.7.0 · Find X8 Ultra & 12.1\" 7:5 平板专属适配 + 正式签名 Release 版",
-  "releaseNotes": "1. 针对 OPPO Find X8 Ultra（6.82\" QHD+ 2.2:1 超长屏 + 挖孔防遮挡 + 120Hz 广色域）与 OPPO Pad Air 6（12.1\" 7:5 120Hz 高刷大屏）精细化重构横竖屏布局：横屏自动 4 列大厅、7:5 黄金棋盘比例权重、竖屏大屏控件居中限宽不拉伸。\n2. 全面开启 120Hz 最高刷新率与 DCI-P3 广色域支持。\n3. 正式切换为 Production Release 正式签名安装包（命名规范：GameBox-版本号.apk，不再发布 Debug 包）。注意：首次从旧 Debug 版升级到正式签名版需先卸载旧 Debug 版一次，后续正式版均支持无缝覆盖 OTA 升级！",
-  "apkName": "GameBox-2.7.0.apk",
-  "apkDownloadUrl": "https://gitcode.com/zeroone01/GameBox/releases/download/v2.7.0/GameBox-2.7.0.apk",
-  "fallbackApkUrl": "https://github.com/UndertakerAKG/GameBox/releases/download/v2.7.0/GameBox-2.7.0.apk",
-  "apkSizeBytes": 8651497,
-  "htmlUrl": "https://gitcode.com/zeroone01/GameBox/releases/tag/v2.7.0",
+  "tagName": "v2.8.0",
+  "versionCode": 13,
+  "title": "v2.8.0 路 鍚堟垚澶цタ鐡滈噸鍔涙劅搴斾笌鎽囨檭閲嶆帓姘存灉",
+  "releaseNotes": "1. 馃崏 鍚堟垚澶цタ鐡滄柊澧炵湡瀹炵‖浠跺姞閫熷害璁°€岄噸鍔涙劅搴斻€嶏細鍊炬枩鎵嬫満鎴栧钩鏉垮嵆鍙疄鏃舵敼鍙橀噸鍔涙柟鍚戣姘存灉椤哄娍婊氬姩锛堣嚜鍔ㄩ€傞厤绔栧睆/妯睆 4 涓棆杞柟鍚戯級锛屽彲闅忔椂寮€鍏炽€俓n2. 馃摮 鏂板銆屾憞鏅冩墜鏈洪噸鏂板竷灞€銆嶏細鐢ㄥ姏鎽囨檭璁惧锛堟垨鐐瑰嚮銆屾憞涓€鎽囬噸鎺掋€嶆寜閽級鍙皢缃愬唴姘存灉鐬棿寮硅捣鎵撴暎閲嶆柊甯冨眬銆佽В鏁戝す灞傚崱灞€锛屽苟闄勫甫 2.2 绉掗槻婧㈠嚭淇濇姢涓庡鍣ㄦ憞鏅冨弽棣堝姩鏁堬紒\n3. 姝ｅ紡绛惧悕 Release 鍖咃紙GameBox-2.8.0.apk锛夛紝鏀寔浠?v2.7.0 鍏嶆瀛愪竴閿?OTA 鏃犵紳瑕嗙洊鍗囩骇銆?,
+  "apkName": "GameBox-2.8.0.apk",
+  "apkDownloadUrl": "https://gitcode.com/zeroone01/GameBox/releases/download/v2.8.0/GameBox-2.8.0.apk",
+  "fallbackApkUrl": "https://github.com/UndertakerAKG/GameBox/releases/download/v2.8.0/GameBox-2.8.0.apk",
+  "apkSizeBytes": 8667881,
+  "htmlUrl": "https://gitcode.com/zeroone01/GameBox/releases/tag/v2.8.0",
   "apkMirrors": [
     "https://gh-proxy.com/",
     "https://ghproxy.net/"
