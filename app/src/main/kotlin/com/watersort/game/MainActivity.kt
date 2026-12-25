@@ -1,5 +1,7 @@
 package com.watersort.game
 
+import android.content.pm.ActivityInfo
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -49,10 +51,38 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         AppUpgradeManager.runMigrationsIfNeeded(applicationContext)
         enableEdgeToEdge()
+        configureHighRefreshAndWideColor()
         setContent {
             WaterSortTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     OfflineMiniGameCollectionApp()
+                }
+            }
+        }
+    }
+
+    /**
+     * Enables peak refresh rate (up to 120Hz on OPPO Find X8 Ultra OLED & OPPO Pad Air 6 LCD)
+     * and DCI-P3 wide color gamut when supported by the panel.
+     */
+    private fun configureHighRefreshAndWideColor() {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                window.colorMode = ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val activeDisplay = display ?: return
+                val currentMode = activeDisplay.mode
+                val highestRefreshMode = activeDisplay.supportedModes
+                    .filter {
+                        it.physicalWidth == currentMode.physicalWidth &&
+                            it.physicalHeight == currentMode.physicalHeight
+                    }
+                    .maxByOrNull { it.refreshRate }
+                if (highestRefreshMode != null && highestRefreshMode.modeId != currentMode.modeId) {
+                    val lp = window.attributes
+                    lp.preferredDisplayModeId = highestRefreshMode.modeId
+                    window.attributes = lp
                 }
             }
         }

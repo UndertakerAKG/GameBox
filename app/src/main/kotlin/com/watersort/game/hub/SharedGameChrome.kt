@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -88,25 +90,41 @@ fun ColumnScope.ResponsiveGameLayout(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(if (windowInfo.isTablet) 20.dp else 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(
+                when {
+                    windowInfo.isLargeTablet -> 24.dp
+                    windowInfo.isTablet -> 18.dp
+                    else -> 12.dp
+                }
+            ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .weight(if (windowInfo.isTablet) 1.35f else 1.2f)
+                    .weight(windowInfo.twoPaneBoardWeight)
                     .fillMaxHeight(),
                 contentAlignment = Alignment.Center,
                 content = boardContent
             )
-            Column(
+            Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                content = controlsContent
-            )
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = windowInfo.maxControlsWidth)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(
+                        if (windowInfo.isCompactPhoneLandscape) 7.dp else 10.dp,
+                        Alignment.CenterVertically
+                    ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    content = controlsContent
+                )
+            }
         }
     } else {
         Box(
@@ -116,12 +134,22 @@ fun ColumnScope.ResponsiveGameLayout(
             contentAlignment = Alignment.Center,
             content = boardContent
         )
-        Spacer(modifier = Modifier.height(if (windowInfo.isTablet) 14.dp else 8.dp))
+        Spacer(
+            modifier = Modifier.height(
+                when {
+                    windowInfo.isLargeTablet -> 16.dp
+                    windowInfo.isTablet -> 14.dp
+                    windowInfo.isTallPhone -> 12.dp
+                    else -> 8.dp
+                }
+            )
+        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = if (windowInfo.isTablet) 24.dp else 0.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .widthIn(max = windowInfo.maxControlsWidth)
+                .padding(bottom = windowInfo.bottomErgonomicPadding),
+            verticalArrangement = Arrangement.spacedBy(if (windowInfo.isLargeTablet) 10.dp else 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             content = controlsContent
         )
@@ -189,9 +217,10 @@ fun MiniGameScaffold(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .displayCutoutPadding()
                 .padding(
                     horizontal = windowInfo.horizontalPadding,
-                    vertical = if (windowInfo.isLandscape) 6.dp else 8.dp
+                    vertical = if (windowInfo.isCompactPhoneLandscape) 4.dp else if (windowInfo.isLandscape) 8.dp else 10.dp
                 ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

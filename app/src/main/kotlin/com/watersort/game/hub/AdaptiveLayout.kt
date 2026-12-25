@@ -8,6 +8,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.watersort.game.data.ControlSizeTier
 
+/**
+ * Precision responsive metrics tuned for flagship Android phones & tablets, including:
+ * - OPPO Find X8 Ultra (6.82" QHD+ 3168×1440, 2.2:1 tall OLED, ~384–411 × 845–905 dp)
+ * - OPPO Pad Air 6 / 12.1" 7:5 ReadFit LCD (2800×1980, 1.414:1, ~880–990 × 1244–1400 dp)
+ */
 data class AdaptiveWindowInfo(
     val isTablet: Boolean,
     val isLandscape: Boolean,
@@ -15,19 +20,67 @@ data class AdaptiveWindowInfo(
     val screenHeightDp: Int,
     val sizeTier: ControlSizeTier
 ) {
+    val shortSideDp: Int get() = minOf(screenWidthDp, screenHeightDp)
+    val longSideDp: Int get() = maxOf(screenWidthDp, screenHeightDp)
+    val aspectRatio: Float get() = if (shortSideDp > 0) longSideDp.toFloat() / shortSideDp.toFloat() else 1.8f
+
+    /** 12.1"+ large tablet tier (e.g. OPPO Pad Air 6 2800×1980). */
+    val isLargeTablet: Boolean get() = isTablet && shortSideDp >= 720
+
+    /** 7:5 / 4:3 squarish ReadFit tablet aspect (ratio <= 1.52). */
+    val isSquarishTablet: Boolean get() = isTablet && aspectRatio <= 1.52f
+
+    /** Extra-tall flagship phone aspect (e.g. Find X8 Ultra 2.2:1 QHD+). */
+    val isTallPhone: Boolean get() = !isTablet && aspectRatio >= 1.98f
+
+    /** Compact vertical height in phone landscape (e.g. 360–440 dp). */
+    val isCompactPhoneLandscape: Boolean get() = !isTablet && isLandscape && screenHeightDp <= 440
+
     val seniorMode: Boolean get() = sizeTier == ControlSizeTier.LARGE || sizeTier == ControlSizeTier.EXTRA_LARGE
     val useTwoPaneGameLayout: Boolean get() = isLandscape
     val useTabletNavRail: Boolean get() = isTablet && isLandscape
 
+    /**
+     * Optimal Hub card grid columns across form factors:
+     * - 12.1" Pad Landscape (nav rail + ~1000–1130dp gallery): 4 crisp columns
+     * - 12.1" Pad Portrait (7:5 ~880–990dp): 3 spacious columns
+     * - Find X8 Ultra Landscape (~845–905dp ultra-wide): 4 columns
+     * - Standard Phone Landscape: 3 columns
+     * - Phone Portrait (~384–411dp): 2 columns
+     */
     val hubGridColumns: Int
         get() = when {
-            isTablet && isLandscape -> 3
-            isTablet && !isLandscape -> 3
+            isLargeTablet && isLandscape && screenWidthDp >= 1100 -> 4
+            isTablet -> 3
+            !isTablet && isLandscape && screenWidthDp >= 760 -> 4
             !isTablet && isLandscape -> 3
             else -> 2
         }
 
-    /** Primary action button height across all 4 tiers (Small / Medium / Large / Extra Large). */
+    /** Left navigation rail width in Tablet Landscape. */
+    val tabletNavRailWidth: Dp
+        get() = if (isLargeTablet) 268.dp else 236.dp
+
+    /** Max width for centered control decks so buttons don't over-stretch on 12.1" 7:5 Pad Portrait. */
+    val maxControlsWidth: Dp
+        get() = when {
+            isLargeTablet && !isLandscape -> 580.dp
+            isTablet && !isLandscape -> 520.dp
+            isLargeTablet && isLandscape -> 460.dp
+            else -> Dp.Unspecified
+        }
+
+    /** Board-to-controls horizontal weight ratio in 2-pane Landscape mode. */
+    val twoPaneBoardWeight: Float
+        get() = when {
+            isSquarishTablet -> 1.50f // Maximizes tall 7:5 canvas on OPPO Pad Air 6
+            isLargeTablet -> 1.42f
+            isTablet -> 1.34f
+            isTallPhone -> 1.28f // Balances 2.2:1 Find X8 Ultra landscape
+            else -> 1.20f
+        }
+
+    /** Primary action button height across all 4 tiers, height-safe in compact phone landscape. */
     val controlHeight: Dp
         get() {
             val base = when (sizeTier) {
@@ -36,10 +89,15 @@ data class AdaptiveWindowInfo(
                 ControlSizeTier.LARGE -> 66.dp
                 ControlSizeTier.EXTRA_LARGE -> 80.dp
             }
-            return if (isTablet) base + 8.dp else base
+            return when {
+                isLargeTablet -> base + 10.dp
+                isTablet -> base + 6.dp
+                isCompactPhoneLandscape -> (base - 10.dp).coerceIn(40.dp, 62.dp)
+                else -> base
+            }
         }
 
-    /** Cross D-Pad vertical key height (width stretches responsively so it NEVER clips!). */
+    /** Cross D-Pad vertical key height (width stretches responsively so it NEVER clips). */
     val dpadKeyHeight: Dp
         get() {
             val base = when (sizeTier) {
@@ -49,19 +107,29 @@ data class AdaptiveWindowInfo(
                 ControlSizeTier.EXTRA_LARGE -> 86.dp
             }
             return when {
-                isTablet -> base + 8.dp
+                isLargeTablet -> base + 10.dp
+                isTablet -> base + 6.dp
+                isCompactPhoneLandscape -> (base - 14.dp).coerceIn(40.dp, 60.dp)
                 isLandscape -> (base - 6.dp).coerceAtLeast(44.dp)
+                isTallPhone -> base + 4.dp
                 else -> base
             }
         }
 
     /** Chip button height for difficulty/mode toggles. */
     val chipHeight: Dp
-        get() = when (sizeTier) {
-            ControlSizeTier.SMALL -> 38.dp
-            ControlSizeTier.MEDIUM -> 46.dp
-            ControlSizeTier.LARGE -> 54.dp
-            ControlSizeTier.EXTRA_LARGE -> 64.dp
+        get() {
+            val base = when (sizeTier) {
+                ControlSizeTier.SMALL -> 38.dp
+                ControlSizeTier.MEDIUM -> 46.dp
+                ControlSizeTier.LARGE -> 54.dp
+                ControlSizeTier.EXTRA_LARGE -> 64.dp
+            }
+            return when {
+                isLargeTablet -> base + 4.dp
+                isCompactPhoneLandscape -> (base - 6.dp).coerceAtLeast(36.dp)
+                else -> base
+            }
         }
 
     /** Top bar circular icon button diameter. */
@@ -73,7 +141,12 @@ data class AdaptiveWindowInfo(
                 ControlSizeTier.LARGE -> 50.dp
                 ControlSizeTier.EXTRA_LARGE -> 56.dp
             }
-            return if (isTablet) base + 4.dp else base
+            return when {
+                isLargeTablet -> base + 6.dp
+                isTablet -> base + 4.dp
+                isCompactPhoneLandscape -> (base - 4.dp).coerceAtLeast(36.dp)
+                else -> base
+            }
         }
 
     val actionFontSize: TextUnit
@@ -84,7 +157,12 @@ data class AdaptiveWindowInfo(
                 ControlSizeTier.LARGE -> 18.sp
                 ControlSizeTier.EXTRA_LARGE -> 21.sp
             }
-            return if (isTablet) (base.value + 1.5f).sp else base
+            return when {
+                isLargeTablet -> (base.value + 2.0f).sp
+                isTablet -> (base.value + 1.5f).sp
+                isCompactPhoneLandscape -> (base.value - 1.5f).coerceAtLeast(12f).sp
+                else -> base
+            }
         }
 
     val chipFontSize: TextUnit
@@ -97,10 +175,10 @@ data class AdaptiveWindowInfo(
 
     val headerTitleSize: TextUnit
         get() = when (sizeTier) {
-            ControlSizeTier.SMALL -> if (isTablet) 17.sp else 14.5.sp
-            ControlSizeTier.MEDIUM -> if (isTablet) 18.sp else 16.sp
-            ControlSizeTier.LARGE -> if (isTablet) 20.sp else 17.5.sp
-            ControlSizeTier.EXTRA_LARGE -> if (isTablet) 22.sp else 19.sp
+            ControlSizeTier.SMALL -> if (isLargeTablet) 19.sp else if (isTablet) 17.sp else 14.5.sp
+            ControlSizeTier.MEDIUM -> if (isLargeTablet) 20.sp else if (isTablet) 18.sp else 16.sp
+            ControlSizeTier.LARGE -> if (isLargeTablet) 22.sp else if (isTablet) 20.sp else 17.5.sp
+            ControlSizeTier.EXTRA_LARGE -> if (isLargeTablet) 24.sp else if (isTablet) 22.sp else 19.sp
         }
 
     val sudokuKeyHeight: Dp
@@ -111,7 +189,12 @@ data class AdaptiveWindowInfo(
                 ControlSizeTier.LARGE -> 64.dp
                 ControlSizeTier.EXTRA_LARGE -> 76.dp
             }
-            return if (isLandscape && !isTablet) (base - 8.dp).coerceAtLeast(42.dp) else base
+            return when {
+                isLargeTablet -> base + 8.dp
+                isCompactPhoneLandscape -> (base - 12.dp).coerceIn(38.dp, 56.dp)
+                isLandscape && !isTablet -> (base - 8.dp).coerceAtLeast(42.dp)
+                else -> base
+            }
         }
 
     val sudokuKeyFontSize: TextUnit
@@ -123,15 +206,45 @@ data class AdaptiveWindowInfo(
         }
 
     val waterSortCircleSize: Dp
-        get() = when (sizeTier) {
-            ControlSizeTier.SMALL -> 42.dp
-            ControlSizeTier.MEDIUM -> 50.dp
-            ControlSizeTier.LARGE -> 58.dp
-            ControlSizeTier.EXTRA_LARGE -> 68.dp
+        get() {
+            val base = when (sizeTier) {
+                ControlSizeTier.SMALL -> 42.dp
+                ControlSizeTier.MEDIUM -> 50.dp
+                ControlSizeTier.LARGE -> 58.dp
+                ControlSizeTier.EXTRA_LARGE -> 68.dp
+            }
+            return if (isLargeTablet) base + 8.dp else base
         }
 
     val horizontalPadding: Dp
-        get() = if (isTablet) 24.dp else 12.dp
+        get() = when {
+            isLargeTablet -> 28.dp
+            isTablet -> 22.dp
+            isCompactPhoneLandscape -> 14.dp
+            else -> 12.dp
+        }
+
+    val bottomErgonomicPadding: Dp
+        get() = when {
+            isTallPhone && !isLandscape -> 12.dp // Comfortable thumb zone on 2.2:1 Find X8 Ultra
+            isLargeTablet && !isLandscape -> 14.dp
+            else -> 4.dp
+        }
+
+    val hubGridSpacing: Dp
+        get() = when {
+            isLargeTablet -> 16.dp
+            isTablet -> 14.dp
+            else -> 12.dp
+        }
+
+    val hubCardIconSize: Dp
+        get() = when {
+            isLargeTablet -> 62.dp
+            isTablet -> 56.dp
+            isCompactPhoneLandscape -> 44.dp
+            else -> 50.dp
+        }
 }
 
 @Composable

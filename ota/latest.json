@@ -1,13 +1,13 @@
-﻿{
-  "tagName": "v2.6.1",
-  "versionCode": 11,
-  "title": "v2.6.1 路 绉婚櫎 CDN 缂撳瓨锛岀函瀹炴椂 GitCode 鍥藉唴鐩磋繛 OTA",
-  "releaseNotes": "1. 褰诲簳绉婚櫎瀛樺湪缂撳瓨寤惰繜鐨?jsDelivr CDN 绾胯矾锛屾敼涓?100% 瀹炴椂鐩磋繛鍥藉唴 GitCode锛坺eroone01/GameBox锛夛紝鍙戠増鍗冲埢鍙鍑猴紝闆跺欢杩熴€佸厤姊瓙锛乗n2. 淇濈暀鍥藉唴瀹炴椂鍔犻€熼暅鍍忎笌 GitHub 鐩磋繛浣滀负鑷姩鍏滃簳绾胯矾銆?,
-  "apkName": "GameBox-v2.6.1.apk",
-  "apkDownloadUrl": "https://gitcode.com/zeroone01/GameBox/releases/download/v2.6.1/GameBox-v2.6.1.apk",
-  "fallbackApkUrl": "https://github.com/UndertakerAKG/GameBox/releases/download/v2.6.1/GameBox-v2.6.1.apk",
-  "apkSizeBytes": 13032423,
-  "htmlUrl": "https://gitcode.com/zeroone01/GameBox/releases/tag/v2.6.1",
+{
+  "tagName": "v2.7.0",
+  "versionCode": 12,
+  "title": "v2.7.0 · Find X8 Ultra & 12.1\" 7:5 平板专属适配 + 正式签名 Release 版",
+  "releaseNotes": "1. 针对 OPPO Find X8 Ultra（6.82\" QHD+ 2.2:1 超长屏 + 挖孔防遮挡 + 120Hz 广色域）与 OPPO Pad Air 6（12.1\" 7:5 120Hz 高刷大屏）精细化重构横竖屏布局：横屏自动 4 列大厅、7:5 黄金棋盘比例权重、竖屏大屏控件居中限宽不拉伸。\n2. 全面开启 120Hz 最高刷新率与 DCI-P3 广色域支持。\n3. 正式切换为 Production Release 正式签名安装包（命名规范：GameBox-版本号.apk，不再发布 Debug 包）。注意：首次从旧 Debug 版升级到正式签名版需先卸载旧 Debug 版一次，后续正式版均支持无缝覆盖 OTA 升级！",
+  "apkName": "GameBox-2.7.0.apk",
+  "apkDownloadUrl": "https://gitcode.com/zeroone01/GameBox/releases/download/v2.7.0/GameBox-2.7.0.apk",
+  "fallbackApkUrl": "https://github.com/UndertakerAKG/GameBox/releases/download/v2.7.0/GameBox-2.7.0.apk",
+  "apkSizeBytes": 8651497,
+  "htmlUrl": "https://gitcode.com/zeroone01/GameBox/releases/tag/v2.7.0",
   "apkMirrors": [
     "https://gh-proxy.com/",
     "https://ghproxy.net/"

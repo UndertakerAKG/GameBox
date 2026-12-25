@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -185,25 +186,26 @@ fun GameHubScreen(
         }
 
         if (windowInfo.useTabletNavRail) {
-            // ---- TABLET (PAD) LANDSCAPE SPLIT RAIL LAYOUT ----
+            // ---- TABLET (PAD) LANDSCAPE SPLIT RAIL LAYOUT (Tuned for 12.1" 7:5 OPPO Pad Air 6) ----
             Row(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(20.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp)
+                    .displayCutoutPadding()
+                    .padding(if (windowInfo.isLargeTablet) 24.dp else 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (windowInfo.isLargeTablet) 22.dp else 18.dp)
             ) {
                 // Left Navigation Rail
                 Column(
                     modifier = Modifier
-                        .width(240.dp)
+                        .width(windowInfo.tabletNavRailWidth)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(26.dp))
                         .background(palette.surfaceGlass)
                         .border(1.2.dp, palette.surfaceBorder, RoundedCornerShape(26.dp))
                         .verticalScroll(rememberScrollState())
-                        .padding(18.dp),
+                        .padding(if (windowInfo.isLargeTablet) 20.dp else 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
@@ -267,8 +269,8 @@ fun GameHubScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight(),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(windowInfo.hubGridSpacing),
+                    verticalArrangement = Arrangement.spacedBy(windowInfo.hubGridSpacing)
                 ) {
                     if (selectedCategory == GameCategory.IMPORTED && filteredGames.isEmpty()) {
                         item(span = { GridItemSpan(windowInfo.hubGridColumns) }) {
@@ -311,13 +313,19 @@ fun GameHubScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .navigationBarsPadding(),
+                    .navigationBarsPadding()
+                    .displayCutoutPadding(),
                 contentPadding = PaddingValues(
                     horizontal = windowInfo.horizontalPadding,
-                    vertical = if (windowInfo.isLandscape) 10.dp else 16.dp
+                    vertical = when {
+                        windowInfo.isCompactPhoneLandscape -> 8.dp
+                        windowInfo.isLargeTablet -> 20.dp
+                        windowInfo.isLandscape -> 10.dp
+                        else -> 16.dp
+                    }
                 ),
-                horizontalArrangement = Arrangement.spacedBy(if (windowInfo.isTablet) 14.dp else 12.dp),
-                verticalArrangement = Arrangement.spacedBy(if (windowInfo.isTablet) 14.dp else 12.dp)
+                horizontalArrangement = Arrangement.spacedBy(windowInfo.hubGridSpacing),
+                verticalArrangement = Arrangement.spacedBy(windowInfo.hubGridSpacing)
             ) {
                 item(span = { GridItemSpan(cols) }) {
                     Row(
@@ -586,8 +594,13 @@ private fun ArcadeGameGridCard(
     onPlay: () -> Unit,
     onOpenRules: () -> Unit
 ) {
-    val iconSize = if (windowInfo.isTablet) 58.dp else 50.dp
-    val titleSp = if (windowInfo.isTablet || windowInfo.seniorMode) 17.5.sp else 16.sp
+    val iconSize = windowInfo.hubCardIconSize
+    val titleSp = when {
+        windowInfo.isLargeTablet -> 18.5.sp
+        windowInfo.isTablet || windowInfo.seniorMode -> 17.sp
+        windowInfo.isCompactPhoneLandscape -> 14.5.sp
+        else -> 16.sp
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -595,7 +608,14 @@ private fun ArcadeGameGridCard(
             .background(palette.surfaceGlass)
             .border(1.2.dp, palette.surfaceBorder, RoundedCornerShape(22.dp))
             .bouncyClickable(onClick = onPlay)
-            .padding(if (windowInfo.isTablet) 16.dp else 13.dp)
+            .padding(
+                when {
+                    windowInfo.isLargeTablet -> 17.dp
+                    windowInfo.isTablet -> 15.dp
+                    windowInfo.isCompactPhoneLandscape -> 10.dp
+                    else -> 13.dp
+                }
+            )
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

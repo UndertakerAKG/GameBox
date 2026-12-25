@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -215,7 +217,11 @@ fun GameScreenContent(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .displayCutoutPadding()
+                .padding(
+                    horizontal = windowInfo.horizontalPadding,
+                    vertical = if (windowInfo.isCompactPhoneLandscape) 4.dp else 10.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Top HUD Header
@@ -239,7 +245,7 @@ fun GameScreenContent(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .height(if (windowInfo.isCompactPhoneLandscape) 34.dp else 46.dp),
                 contentAlignment = Alignment.Center
             ) {
                 androidx.compose.animation.AnimatedVisibility(
@@ -416,18 +422,26 @@ fun GameScreenContent(
                         )
                     }
                 } else {
-                    BottomToolDock(
-                        canUndo = state.canUndo && state.activePour == null,
-                        isComputingHint = state.isComputingHint,
-                        extraRemaining = (state.maxExtraBottles - state.extraBottlesAdded).coerceAtLeast(0),
-                        isBusy = state.activePour != null,
-                        windowInfo = windowInfo,
-                        palette = palette,
-                        onUndo = onUndo,
-                        onHint = onHint,
-                        onAddBottle = onAddBottle,
-                        onRestart = onRestart
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = windowInfo.maxControlsWidth)
+                            .padding(bottom = windowInfo.bottomErgonomicPadding),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        BottomToolDock(
+                            canUndo = state.canUndo && state.activePour == null,
+                            isComputingHint = state.isComputingHint,
+                            extraRemaining = (state.maxExtraBottles - state.extraBottlesAdded).coerceAtLeast(0),
+                            isBusy = state.activePour != null,
+                            windowInfo = windowInfo,
+                            palette = palette,
+                            onUndo = onUndo,
+                            onHint = onHint,
+                            onAddBottle = onAddBottle,
+                            onRestart = onRestart
+                        )
+                    }
                 }
             }
 

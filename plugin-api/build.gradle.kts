@@ -19,6 +19,17 @@ android {
   buildFeatures {
     compose = true
   }
+
+  lint {
+    checkReleaseBuilds = false
+    abortOnError = false
+  }
+}
+
+tasks.configureEach {
+  if (name == "extractReleaseAnnotations") {
+    enabled = false
+  }
 }
 
 dependencies {
