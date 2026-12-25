@@ -16,13 +16,14 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
 
 /**
- * Pure semantic version comparator (`"v2.5.0"`, `"2.10.1"`, etc.).
+ * Pure semantic version comparator (`"v2.5.1"`, `"2.10.1"`, etc.).
  */
 object OtaVersionComparator {
     fun parseParts(version: String): List<Int> {
@@ -55,12 +56,14 @@ data class AppReleaseInfo(
     val apkName: String,
     val apkDownloadUrl: String,
     val apkSizeBytes: Long,
-    val htmlUrl: String
+    val htmlUrl: String,
+    val extraMirrorPrefixes: List<String> = emptyList(),
+    val sourceLabel: String = "CDN"
 )
 
 sealed class AppUpdateCheckResult {
     data class UpdateAvailable(val release: AppReleaseInfo) : AppUpdateCheckResult()
-    data class UpToDate(val latestTag: String) : AppUpdateCheckResult()
+    data class UpToDate(val latestTag: String, val sourceLabel: String = "") : AppUpdateCheckResult()
     data class Error(val message: String) : AppUpdateCheckResult()
 }
 
@@ -96,12 +99,20 @@ sealed class PluginCatalogResult {
 }
 
 /**
- * Dual OTA Engine for GameBox (`游戏盒子`):
- * 1. **App Self-OTA**: Checks `UndertakerAKG/GameBox` GitHub Releases, downloads APK with progress,
- *    and launches Android's official `FileProvider` overwrite installer.
- * 2. **Online Game Plugin Catalog OTA**: Fetches `plugins/catalog.json` (with automatic jsDelivr CDN
- *    & GitHub Raw fallback + optional user mirror prefix), downloads `.gbplugin` / `.zip` / `.html`
- *    packages, and hot-installs/upgrades them via [GamePackageManager] with zero APK reinstall!
+ * China-friendly Zero-VPN Dual OTA Engine for GameBox (`游戏盒子`):
+ *
+ * 1. **Zero-VPN App Self-OTA**:
+ *    - Checks static `ota/latest.json` via multi-CDN (`gcore.jsdelivr.net` -> `cdn.jsdelivr.net` ->
+ *      `fastly.jsdelivr.net` -> built-in GitHub mirrors -> `raw.githubusercontent.com` -> GitHub API),
+ *      requiring NO VPN in Mainland China.
+ *    - Downloads APK automatically across built-in China acceleration mirrors (`gh-proxy.com`, `ghproxy.net`,
+ *      plus any dynamic mirrors specified in `ota/latest.json` and user custom mirror), validates ZIP/APK
+ *      magic bytes (`PK\x03\x04`) so proxy error pages are automatically skipped, then launches Android's
+ *      official `FileProvider` overwrite installer.
+ *
+ * 2. **Zero-VPN Online Game Plugin Catalog OTA**:
+ *    - Fetches `plugins/catalog.json` & `.gbplugin`/`.zip`/`.html` packages through the same fast
+ *      multi-CDN + mirror chain and hot-installs/upgrades them via [GamePackageManager] with zero APK reinstall!
  */
 object OtaUpdateManager {
 
@@ -109,19 +120,32 @@ object OtaUpdateManager {
     const val REPO_NAME = "GameBox"
     const val DEFAULT_BRANCH = "main"
 
+    const val REPO_OTA_MANIFEST_PATH = "ota/latest.json"
+    const val REPO_PLUGIN_CATALOG_PATH = "plugins/catalog.json"
+
     const val GITHUB_LATEST_RELEASE_API =
         "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases/latest"
-    const val GITHUB_RAW_CATALOG_URL =
-        "https://raw.githubusercontent.com/$REPO_OWNER/$REPO_NAME/$DEFAULT_BRANCH/plugins/catalog.json"
-    const val JSDELIVR_CATALOG_URL =
-        "https://cdn.jsdelivr.net/gh/$REPO_OWNER/$REPO_NAME@$DEFAULT_BRANCH/plugins/catalog.json"
 
-    private const val CONNECT_TIMEOUT_MS = 12_000
-    private const val READ_TIMEOUT_MS = 20_000
+    /** Verified China-accessible GitHub file acceleration mirrors used automatically when no VPN is active. */
+    val BUILTIN_GITHUB_MIRRORS: List<Pair<String, String>> = listOf(
+        "https://gh-proxy.com/" to "国内加速镜像 1 (gh-proxy)",
+        "https://ghproxy.net/" to "国内加速镜像 2 (ghproxy.net)"
+    )
+
+    /** Multi-edge jsDelivr CDN hosts (fast & accessible in Mainland China without VPN). */
+    private val JSDELIVR_HOSTS: List<Pair<String, String>> = listOf(
+        "https://gcore.jsdelivr.net" to "Gcore CDN（免梯子）",
+        "https://cdn.jsdelivr.net" to "jsDelivr CDN（免梯子）",
+        "https://fastly.jsdelivr.net" to "Fastly CDN（免梯子）"
+    )
+
+    private const val CONNECT_TIMEOUT_MS = 6_500
+    private const val READ_TIMEOUT_MS = 18_000
+    private const val MIN_VALID_APK_BYTES = 1024L * 1024L // 1 MB sanity floor
     private const val USER_AGENT = "GameBox-Android-OTA"
 
     /**
-     * Prepends an optional user-configured acceleration proxy prefix (e.g. `https://gh-proxy.com/`)
+     * Prepends an optional acceleration proxy prefix (e.g. `https://gh-proxy.com/`)
      * to GitHub URLs while leaving non-GitHub URLs untouched.
      */
     fun applyMirror(rawUrl: String, mirrorPrefix: String): String {
@@ -135,19 +159,103 @@ object OtaUpdateManager {
         return normalized + rawUrl
     }
 
-    fun jsDelivrUrlForRepoPath(repoPath: String): String {
-        val clean = repoPath.trimStart('/')
-        return "https://cdn.jsdelivr.net/gh/$REPO_OWNER/$REPO_NAME@$DEFAULT_BRANCH/$clean"
-    }
-
     fun githubRawUrlForRepoPath(repoPath: String): String {
         val clean = repoPath.trimStart('/')
         return "https://raw.githubusercontent.com/$REPO_OWNER/$REPO_NAME/$DEFAULT_BRANCH/$clean"
     }
 
+    /**
+     * Builds an ordered list of `(url, displayLabel)` candidates for any file inside this repo,
+     * prioritizing fast zero-VPN CDN & China mirror endpoints.
+     */
+    fun buildRepoFileUrls(repoPath: String, customMirrorPrefix: String = ""): List<Pair<String, String>> {
+        val clean = repoPath.trimStart('/')
+        val rawUrl = githubRawUrlForRepoPath(clean)
+        val list = mutableListOf<Pair<String, String>>()
+        if (customMirrorPrefix.isNotBlank()) {
+            list.add(applyMirror(rawUrl, customMirrorPrefix) to "自定义加速镜像")
+        }
+        for ((host, label) in JSDELIVR_HOSTS) {
+            list.add("$host/gh/$REPO_OWNER/$REPO_NAME@$DEFAULT_BRANCH/$clean" to label)
+        }
+        for ((mirror, label) in BUILTIN_GITHUB_MIRRORS) {
+            list.add(applyMirror(rawUrl, mirror) to label)
+        }
+        list.add(rawUrl to "GitHub 直连")
+        return list.distinctBy { it.first }
+    }
+
+    /**
+     * Builds an ordered list of `(url, displayLabel)` candidates for downloading a GitHub Release APK,
+     * prioritizing China acceleration mirrors so downloads succeed smoothly without a VPN.
+     */
+    fun buildApkDownloadUrls(
+        rawDownloadUrl: String,
+        customMirrorPrefix: String = "",
+        extraMirrorPrefixes: List<String> = emptyList()
+    ): List<Pair<String, String>> {
+        val list = mutableListOf<Pair<String, String>>()
+        if (customMirrorPrefix.isNotBlank()) {
+            list.add(applyMirror(rawDownloadUrl, customMirrorPrefix) to "自定义加速镜像")
+        }
+        for (extra in extraMirrorPrefixes) {
+            if (extra.isNotBlank()) {
+                list.add(applyMirror(rawDownloadUrl, extra) to "云端推荐加速镜像")
+            }
+        }
+        for ((mirror, label) in BUILTIN_GITHUB_MIRRORS) {
+            list.add(applyMirror(rawDownloadUrl, mirror) to label)
+        }
+        list.add(rawDownloadUrl to "GitHub 直连")
+        return list.distinctBy { it.first }
+    }
+
+    fun isValidApkFile(file: File): Boolean {
+        if (!file.exists() || !file.isFile || file.length() < MIN_VALID_APK_BYTES) return false
+        return runCatching {
+            val header = ByteArray(4)
+            FileInputStream(file).use { it.read(header) == 4 } &&
+                header[0] == 0x50.toByte() && // 'P'
+                header[1] == 0x4B.toByte() && // 'K'
+                header[2] == 0x03.toByte() &&
+                header[3] == 0x04.toByte()
+        }.getOrDefault(false)
+    }
+
     // ---- Pure-Kotlin JSON Parsers (Unit-Testable on JVM) ----
 
-    fun parseGitHubReleaseJson(jsonText: String): AppReleaseInfo? {
+    /**
+     * Parses our zero-VPN static manifest `ota/latest.json` hosted on CDN/mirrors.
+     */
+    fun parseStaticOtaManifestJson(jsonText: String, sourceLabel: String = "CDN"): AppReleaseInfo? {
+        val obj = SimpleJsonCodec.parseObject(jsonText) ?: return null
+        val tagName = obj["tagName"]?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val title = obj["title"]?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: tagName
+        val notes = obj["releaseNotes"]?.toString()?.trim().orEmpty()
+        val apkName = obj["apkName"]?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+            ?: "GameBox-$tagName.apk"
+        val apkUrl = obj["apkDownloadUrl"]?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val apkSize = (obj["apkSizeBytes"] as? Number)?.toLong() ?: 0L
+        val htmlUrl = obj["htmlUrl"]?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+            ?: "https://github.com/$REPO_OWNER/$REPO_NAME/releases/tag/$tagName"
+        val mirrors = (obj["apkMirrors"] as? List<*>)
+            ?.mapNotNull { it?.toString()?.trim()?.takeIf { s -> s.isNotEmpty() } }
+            ?: emptyList()
+
+        return AppReleaseInfo(
+            tagName = tagName,
+            title = title,
+            releaseNotes = notes,
+            apkName = apkName,
+            apkDownloadUrl = apkUrl,
+            apkSizeBytes = apkSize,
+            htmlUrl = htmlUrl,
+            extraMirrorPrefixes = mirrors,
+            sourceLabel = sourceLabel
+        )
+    }
+
+    fun parseGitHubReleaseJson(jsonText: String, sourceLabel: String = "GitHub API"): AppReleaseInfo? {
         val obj = SimpleJsonCodec.parseObject(jsonText) ?: return null
         val tagName = obj["tag_name"]?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val title = obj["name"]?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: tagName
@@ -178,7 +286,8 @@ object OtaUpdateManager {
             apkName = apkName,
             apkDownloadUrl = apkUrl,
             apkSizeBytes = apkSize,
-            htmlUrl = htmlUrl
+            htmlUrl = htmlUrl,
+            sourceLabel = sourceLabel
         )
     }
 
@@ -224,54 +333,81 @@ object OtaUpdateManager {
 
     // ---- Network Operations (Always executed on Dispatchers.IO, strictly user-initiated) ----
 
+    /**
+     * Zero-VPN App update check:
+     * 1. First queries static `ota/latest.json` via fast China-accessible CDN & mirrors (no `api.github.com` needed!).
+     * 2. Falls back to GitHub Releases API only if all CDN/mirror nodes are unreachable.
+     */
     suspend fun checkAppUpdate(
         currentVersion: String,
         mirrorPrefix: String = ""
     ): AppUpdateCheckResult = withContext(Dispatchers.IO) {
-        val candidateUrls = buildList {
-            if (mirrorPrefix.isNotBlank()) add(applyMirror(GITHUB_LATEST_RELEASE_API, mirrorPrefix))
-            add(GITHUB_LATEST_RELEASE_API)
-        }.distinct()
+        var lastError = "暂时无法连接更新服务器，请检查手机网络连接。"
 
-        var lastError = "无法连接到 GitHub，请检查网络或配置镜像加速地址。"
-        for (url in candidateUrls) {
+        // Phase 1: Zero-VPN static manifest via multi-CDN & mirrors
+        val manifestCandidates = buildRepoFileUrls(REPO_OTA_MANIFEST_PATH, mirrorPrefix)
+        for ((url, label) in manifestCandidates) {
             try {
-                val json = httpGetText(url, accept = "application/vnd.github+json")
-                val release = parseGitHubReleaseJson(json)
-                    ?: return@withContext AppUpdateCheckResult.Error("最新 Release 中未找到可下载的 APK 文件。")
-                return@withContext if (OtaVersionComparator.isNewer(release.tagName, currentVersion)) {
-                    AppUpdateCheckResult.UpdateAvailable(release)
-                } else {
-                    AppUpdateCheckResult.UpToDate(release.tagName)
+                val json = httpGetText(url, accept = "application/json")
+                val release = parseStaticOtaManifestJson(json, sourceLabel = label)
+                if (release != null) {
+                    return@withContext if (OtaVersionComparator.isNewer(release.tagName, currentVersion)) {
+                        AppUpdateCheckResult.UpdateAvailable(release)
+                    } else {
+                        AppUpdateCheckResult.UpToDate(release.tagName, label)
+                    }
                 }
             } catch (e: Exception) {
-                lastError = "检查更新失败：${e.message ?: e.javaClass.simpleName}"
+                lastError = "${e.message ?: e.javaClass.simpleName}"
             }
         }
-        AppUpdateCheckResult.Error(lastError)
+
+        // Phase 2: Fallback to GitHub Releases API
+        val apiCandidates = buildList {
+            if (mirrorPrefix.isNotBlank()) add(applyMirror(GITHUB_LATEST_RELEASE_API, mirrorPrefix) to "自定义镜像 API")
+            add(GITHUB_LATEST_RELEASE_API to "GitHub API")
+        }.distinctBy { it.first }
+
+        for ((url, label) in apiCandidates) {
+            try {
+                val json = httpGetText(url, accept = "application/vnd.github+json")
+                val release = parseGitHubReleaseJson(json, sourceLabel = label)
+                if (release != null) {
+                    return@withContext if (OtaVersionComparator.isNewer(release.tagName, currentVersion)) {
+                        AppUpdateCheckResult.UpdateAvailable(release)
+                    } else {
+                        AppUpdateCheckResult.UpToDate(release.tagName, label)
+                    }
+                }
+            } catch (e: Exception) {
+                lastError = "${e.message ?: e.javaClass.simpleName}"
+            }
+        }
+
+        AppUpdateCheckResult.Error("检查更新失败（$lastError），请确认网络正常或在下方设置自定义加速镜像。")
     }
 
     suspend fun downloadApk(
         context: Context,
         release: AppReleaseInfo,
         mirrorPrefix: String = "",
-        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit
+        onProgress: (downloadedBytes: Long, totalBytes: Long, activeNodeLabel: String) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
         val outDir = File(context.cacheDir, "ota_updates").apply { mkdirs() }
-        // Clean previous cached APKs to save storage
         outDir.listFiles()?.forEach { old ->
             if (old.name != release.apkName) old.delete()
         }
         val finalFile = File(outDir, release.apkName)
         val tmpFile = File(outDir, "${release.apkName}.part")
 
-        val urls = buildList {
-            if (mirrorPrefix.isNotBlank()) add(applyMirror(release.apkDownloadUrl, mirrorPrefix))
-            add(release.apkDownloadUrl)
-        }.distinct()
+        val urls = buildApkDownloadUrls(
+            rawDownloadUrl = release.apkDownloadUrl,
+            customMirrorPrefix = mirrorPrefix,
+            extraMirrorPrefixes = release.extraMirrorPrefixes
+        )
 
         var lastException: Exception? = null
-        for (urlStr in urls) {
+        for ((urlStr, nodeLabel) in urls) {
             try {
                 if (tmpFile.exists()) tmpFile.delete()
                 val conn = openConnection(urlStr)
@@ -280,6 +416,7 @@ object OtaUpdateManager {
                     if (code !in 200..299) throw IllegalStateException("HTTP $code")
                     val total = conn.contentLengthLong.takeIf { it > 0 } ?: release.apkSizeBytes
                     var downloaded = 0L
+                    onProgress(0L, total, nodeLabel)
                     conn.inputStream.use { input ->
                         FileOutputStream(tmpFile).use { output ->
                             val buf = ByteArray(16 * 1024)
@@ -288,12 +425,17 @@ object OtaUpdateManager {
                                 if (read == -1) break
                                 output.write(buf, 0, read)
                                 downloaded += read
-                                onProgress(downloaded, total)
+                                onProgress(downloaded, total, nodeLabel)
                             }
                         }
                     }
                 } finally {
                     conn.disconnect()
+                }
+                // Verify downloaded file is a genuine APK (ZIP header PK\x03\x04 & >= 1 MB), not an HTML error page!
+                if (!isValidApkFile(tmpFile)) {
+                    tmpFile.delete()
+                    throw IllegalStateException("节点 $nodeLabel 返回内容无效，自动切换下一线路")
                 }
                 if (finalFile.exists()) finalFile.delete()
                 if (!tmpFile.renameTo(finalFile)) {
@@ -306,7 +448,7 @@ object OtaUpdateManager {
                 if (tmpFile.exists()) tmpFile.delete()
             }
         }
-        Result.failure(lastException ?: IllegalStateException("APK 下载失败"))
+        Result.failure(lastException ?: IllegalStateException("所有下载线路均失败"))
     }
 
     fun launchApkInstaller(context: Context, apkFile: File): ApkInstallLaunchResult {
@@ -345,14 +487,7 @@ object OtaUpdateManager {
     suspend fun fetchPluginCatalog(
         mirrorPrefix: String = ""
     ): PluginCatalogResult = withContext(Dispatchers.IO) {
-        val sources = buildList {
-            if (mirrorPrefix.isNotBlank()) {
-                add(applyMirror(GITHUB_RAW_CATALOG_URL, mirrorPrefix) to "自定义镜像")
-            }
-            add(JSDELIVR_CATALOG_URL to "jsDelivr CDN")
-            add(GITHUB_RAW_CATALOG_URL to "GitHub Raw")
-        }
-
+        val sources = buildRepoFileUrls(REPO_PLUGIN_CATALOG_PATH, mirrorPrefix)
         var lastErr = "无法获取在线游戏库，请检查网络连接。"
         for ((url, label) in sources) {
             try {
@@ -362,10 +497,10 @@ object OtaUpdateManager {
                     return@withContext PluginCatalogResult.Success(entries, label)
                 }
             } catch (e: Exception) {
-                lastErr = "连接在线游戏库失败：${e.message ?: e.javaClass.simpleName}"
+                lastErr = "${e.message ?: e.javaClass.simpleName}"
             }
         }
-        PluginCatalogResult.Error(lastErr)
+        PluginCatalogResult.Error("连接在线游戏库失败（$lastErr）")
     }
 
     suspend fun downloadAndInstallPlugin(
@@ -375,8 +510,13 @@ object OtaUpdateManager {
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit
     ): GameImportResult = withContext(Dispatchers.IO) {
         val candidateUrls = buildList {
+            if (entry.repoPath.isNotBlank()) {
+                buildRepoFileUrls(entry.repoPath, mirrorPrefix).forEach { add(it.first) }
+            }
             if (mirrorPrefix.isNotBlank()) add(applyMirror(entry.downloadUrl, mirrorPrefix))
-            if (entry.repoPath.isNotBlank()) add(jsDelivrUrlForRepoPath(entry.repoPath))
+            for ((mirror, _) in BUILTIN_GITHUB_MIRRORS) {
+                add(applyMirror(entry.downloadUrl, mirror))
+            }
             add(entry.downloadUrl)
         }.distinct()
 
@@ -385,10 +525,16 @@ object OtaUpdateManager {
             try {
                 val bytes = httpGetBytes(urlStr, entry.sizeBytes, onProgress)
                 if (bytes.isNotEmpty()) {
-                    return@withContext packageManager.importFromStream(
+                    val result = packageManager.importFromStream(
                         ByteArrayInputStream(bytes),
                         entry.fileName
                     )
+                    if (result is GameImportResult.Success) {
+                        return@withContext result
+                    } else if (result is GameImportResult.Failure) {
+                        // Try next mirror in case a proxy returned an error HTML page
+                        lastError = result.reason
+                    }
                 }
             } catch (e: Exception) {
                 lastError = "下载失败：${e.message ?: e.javaClass.simpleName}"

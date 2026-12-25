@@ -1,0 +1,14 @@
+{
+  "tagName": "v2.5.1",
+  "versionCode": 9,
+  "title": "v2.5.1 · 免梯子极速国内 OTA 更新",
+  "releaseNotes": "1. 全面升级免梯子国内直连 OTA：自动轮询 Gcore / jsDelivr / Fastly 多线路 CDN 检查版本与插件库，无需访问 api.github.com。\n2. APK 本体下载自动切换国内高速加速镜像（gh-proxy / ghproxy.net），并自动校验 APK 完整性跳过异常节点。\n3. 支持云端动态维护加速镜像池，以及手动自定义镜像。",
+  "apkName": "GameBox-v2.5.1.apk",
+  "apkDownloadUrl": "https://github.com/UndertakerAKG/GameBox/releases/download/v2.5.1/GameBox-v2.5.1.apk",
+  "apkSizeBytes": 13032423,
+  "htmlUrl": "https://github.com/UndertakerAKG/GameBox/releases/tag/v2.5.1",
+  "apkMirrors": [
+    "https://gh-proxy.com/",
+    "https://ghproxy.net/"
+  ]
+}

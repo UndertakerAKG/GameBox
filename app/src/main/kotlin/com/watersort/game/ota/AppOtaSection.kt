@@ -63,6 +63,7 @@ fun AppOtaUpdateSection(
     var downloading by remember { mutableStateOf(false) }
     var downloadedBytes by remember { mutableLongStateOf(0L) }
     var totalBytes by remember { mutableLongStateOf(0L) }
+    var activeDownloadNode by remember { mutableStateOf("") }
     var downloadedApk by remember { mutableStateOf<File?>(null) }
     var actionNotice by remember { mutableStateOf<String?>(null) }
     var noticeIsError by remember { mutableStateOf(false) }
@@ -108,7 +109,7 @@ fun AppOtaUpdateSection(
                     color = palette.textPrimary
                 )
                 Text(
-                    text = "当前版本：v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · 覆盖升级不丢进度",
+                    text = "当前版本：v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · 国内免梯子自动优选线路",
                     fontSize = 12.sp,
                     color = palette.textSecondary
                 )
@@ -144,13 +145,13 @@ fun AppOtaUpdateSection(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "正在检查 GitHub 最新版本…",
+                    text = "正在自动测速检查最新版本…",
                     fontWeight = FontWeight.Bold,
                     color = if (palette.isDark) Color(0xFF0A1228) else Color.White
                 )
             } else {
                 Text(
-                    text = "🔄 检查应用更新 (GitHub Release)",
+                    text = "🔄 检查应用更新（国内免梯子直连）",
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (palette.isDark) Color(0xFF0A1228) else Color.White
@@ -160,8 +161,9 @@ fun AppOtaUpdateSection(
 
         when (val res = checkResult) {
             is AppUpdateCheckResult.UpToDate -> {
+                val via = if (res.sourceLabel.isNotBlank()) " · 线路：${res.sourceLabel}" else ""
                 Text(
-                    text = "🎉 当前已是最新版本（最新 Release：${res.latestTag}）",
+                    text = "🎉 当前已是最新版本（${res.latestTag}$via）",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF10B981)
@@ -215,7 +217,10 @@ fun AppOtaUpdateSection(
                             color = palette.accentPrimary
                         )
                         Text(
-                            text = "正在下载：${GamePackageManager.formatFileSize(downloadedBytes)} / ${GamePackageManager.formatFileSize(totalBytes)}",
+                            text = buildString {
+                                append("正在下载：${GamePackageManager.formatFileSize(downloadedBytes)} / ${GamePackageManager.formatFileSize(totalBytes)}")
+                                if (activeDownloadNode.isNotBlank()) append("（$activeDownloadNode）")
+                            },
                             fontSize = 12.sp,
                             color = palette.textSecondary
                         )
@@ -244,9 +249,10 @@ fun AppOtaUpdateSection(
                                         context = context,
                                         release = rel,
                                         mirrorPrefix = mirrorPrefix,
-                                        onProgress = { dl, tot ->
+                                        onProgress = { dl, tot, node ->
                                             downloadedBytes = dl
                                             totalBytes = tot
+                                            activeDownloadNode = node
                                         }
                                     )
                                     downloading = false
@@ -296,7 +302,7 @@ fun AppOtaUpdateSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (mirrorPrefix.isBlank()) "🌐 下载镜像加速（当前：直连 GitHub / CDN）" else "🌐 已启用自定义加速镜像",
+                text = if (mirrorPrefix.isBlank()) "🌐 加速线路（当前：自动多节点免梯子优选）" else "🌐 已优先使用自定义镜像",
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = palette.textSecondary
