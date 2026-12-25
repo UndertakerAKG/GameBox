@@ -3,10 +3,12 @@ package com.watersort.game.importer
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.watersort.game.plugin.PluginApiConstants
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
+import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.zip.ZipInputStream
@@ -91,7 +93,9 @@ class GamePackageManager(private val rootDir: File) {
 
     fun deleteGame(gameId: String): Boolean {
         val dir = gameDir(gameId)
-        return if (dir.exists()) dir.deleteRecursively() else false
+        if (!dir.exists()) return false
+        dir.walkBottomUp().forEach { runCatching { it.setWritable(true) } }
+        return dir.deleteRecursively()
     }
 
     /**
@@ -220,36 +224,9 @@ class GamePackageManager(private val rootDir: File) {
         stagingDir.mkdirs()
 
         try {
-            val entries = linkedMapOf<String, ByteArray>()
-            var totalBytes = 0L
-            var entryCount = 0
-
-            ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
-                while (true) {
-                    val entry = zis.nextEntry ?: break
-                    val rawName = entry.name.replace('\\', '/')
-                    // Skip macOS metadata clutter
-                    if (rawName.startsWith("__MACOSX/") || rawName.endsWith("/.DS_Store") || rawName == ".DS_Store") {
-                        zis.closeEntry()
-                        continue
-                    }
-                    // Strict ZIP-slip check
-                    if (rawName.startsWith("/") || rawName.split('/').any { it == ".." }) {
-                        return GameImportResult.Failure("安全校验未通过：压缩包包含非法路径（$rawName）。")
-                    }
-                    if (!entry.isDirectory) {
-                        entryCount++
-                        if (entryCount > MAX_ZIP_ENTRIES) {
-                            return GameImportResult.Failure("压缩包文件数量过多（上限 $MAX_ZIP_ENTRIES 个文件）。")
-                        }
-                        val data = readBoundedBytes(zis, MAX_PACKAGE_BYTES - totalBytes)
-                            ?: return GameImportResult.Failure("压缩包解压后体积超过限制（最大 ${MAX_PACKAGE_BYTES / (1024 * 1024)} MB）。")
-                        totalBytes += data.size
-                        entries[rawName.trimStart('/')] = data
-                    }
-                    zis.closeEntry()
-                }
-            }
+            val extracted = extractZipEntriesWithCharsetFallback(bytes)
+                ?: return GameImportResult.Failure("安全校验未通过或压缩包体积/文件数超过限制。")
+            val (entries, totalBytes) = extracted
 
             if (entries.isEmpty()) {
                 return GameImportResult.Failure("压缩包内没有任何有效文件。")
@@ -277,7 +254,54 @@ class GamePackageManager(private val rootDir: File) {
                 .trim()
                 .ifEmpty { "自定义游戏" }
 
-            // Locate manifest.json (optional) and entry html
+            // Check if this ZIP/gbplugin archive is a Native Kotlin/Compose DEX Plugin (`plugin.json` + `classes.dex`)
+            val pluginJsonFile = File(stagingDir, PLUGIN_MANIFEST_FILE_NAME)
+            val fallbackId = ImportedGameRecord.sanitizeId(deriveStableSlug(baseName, null))
+
+            if (pluginJsonFile.exists()) {
+                val parsedNative = SimpleJsonCodec.parseRecord(
+                    jsonText = pluginJsonFile.readText(StandardCharsets.UTF_8),
+                    fallbackId = fallbackId,
+                    fallbackTitle = baseName,
+                    fallbackEntry = "classes.dex",
+                    defaultRuntime = GameRuntimeType.NATIVE_DEX,
+                    importedAtMs = System.currentTimeMillis(),
+                    packageSizeBytes = totalBytes
+                ) ?: return GameImportResult.Failure("plugin.json 格式有误，请检查 JSON 语法。")
+
+                if (parsedNative.minApiVersion > PluginApiConstants.CURRENT_API_VERSION) {
+                    return GameImportResult.Failure(
+                        "该原生插件需要插件接口 v${parsedNative.minApiVersion}，当前游戏盒子支持最高 v${PluginApiConstants.CURRENT_API_VERSION}。"
+                    )
+                }
+                if (parsedNative.entryClass.isBlank()) {
+                    return GameImportResult.Failure("plugin.json 缺少入口类（entryClass）。")
+                }
+
+                val dexFile = File(stagingDir, parsedNative.entryFile)
+                val dexCanonical = dexFile.canonicalPath
+                if (!dexCanonical.startsWith(stagingCanonical + File.separator) || !dexFile.exists() || !dexFile.isFile) {
+                    return GameImportResult.Failure("原生插件包缺少字节码文件：${parsedNative.entryFile}")
+                }
+                if (!NativePluginLoader.hasValidDexMagic(dexFile.readBytes())) {
+                    return GameImportResult.Failure("字节码文件 ${parsedNative.entryFile} 不是有效的 Android DEX 文件。")
+                }
+
+                val finalNative = parsedNative.copy(runtimeType = GameRuntimeType.NATIVE_DEX)
+                File(stagingDir, META_FILE_NAME).writeText(
+                    SimpleJsonCodec.serializeRecord(finalNative),
+                    StandardCharsets.UTF_8
+                )
+
+                val targetDir = gameDir(finalNative.id)
+                val isUpdate = targetDir.exists()
+                replaceDirectory(stagingDir, targetDir)
+                // Mark final classes.dex read-only for Android 14+ defense-in-depth
+                runCatching { File(targetDir, finalNative.entryFile).setReadOnly() }
+                return GameImportResult.Success(finalNative, isUpdate = isUpdate)
+            }
+
+            // Otherwise, treat as offline HTML5 package (`manifest.json` optional + `index.html`)
             val manifestFile = File(stagingDir, MANIFEST_FILE_NAME)
             val defaultEntry = when {
                 File(stagingDir, "index.html").exists() -> "index.html"
@@ -286,19 +310,19 @@ class GamePackageManager(private val rootDir: File) {
                 }
             }
 
-            val fallbackId = ImportedGameRecord.sanitizeId(deriveStableSlug(baseName, null))
             val parsedRecord = if (manifestFile.exists()) {
                 SimpleJsonCodec.parseRecord(
                     jsonText = manifestFile.readText(StandardCharsets.UTF_8),
                     fallbackId = fallbackId,
                     fallbackTitle = baseName,
                     fallbackEntry = defaultEntry ?: "index.html",
+                    defaultRuntime = GameRuntimeType.HTML5,
                     importedAtMs = System.currentTimeMillis(),
                     packageSizeBytes = totalBytes
                 ) ?: return GameImportResult.Failure("manifest.json 格式有误，请检查 JSON 语法。")
             } else {
                 if (defaultEntry == null) {
-                    return GameImportResult.Failure("压缩包中未找到 index.html 或任何 HTML 入口文件。")
+                    return GameImportResult.Failure("压缩包中未找到 plugin.json（原生插件）或 index.html（离线网页游戏）。")
                 }
                 val entryHtml = File(stagingDir, defaultEntry).readText(StandardCharsets.UTF_8)
                 val htmlTitle = extractHtmlTitle(entryHtml) ?: baseName
@@ -343,6 +367,46 @@ class GamePackageManager(private val rootDir: File) {
         }
     }
 
+    private fun extractZipEntriesWithCharsetFallback(bytes: ByteArray): Pair<LinkedHashMap<String, ByteArray>, Long>? {
+        val charsets = buildList {
+            add(StandardCharsets.UTF_8)
+            runCatching { Charset.forName("GBK") }.getOrNull()?.let { add(it) }
+        }
+        for (cs in charsets) {
+            try {
+                val entries = linkedMapOf<String, ByteArray>()
+                var totalBytes = 0L
+                var entryCount = 0
+                ZipInputStream(ByteArrayInputStream(bytes), cs).use { zis ->
+                    while (true) {
+                        val entry = zis.nextEntry ?: break
+                        val rawName = entry.name.replace('\\', '/')
+                        if (rawName.startsWith("__MACOSX/") || rawName.endsWith("/.DS_Store") || rawName == ".DS_Store") {
+                            zis.closeEntry()
+                            continue
+                        }
+                        if (rawName.startsWith("/") || rawName.split('/').any { it == ".." }) {
+                            return null
+                        }
+                        if (!entry.isDirectory) {
+                            entryCount++
+                            if (entryCount > MAX_ZIP_ENTRIES) return null
+                            val data = readBoundedBytes(zis, MAX_PACKAGE_BYTES - totalBytes) ?: return null
+                            totalBytes += data.size
+                            entries[rawName.trimStart('/')] = data
+                        }
+                        zis.closeEntry()
+                    }
+                }
+                return entries to totalBytes
+            } catch (_: IllegalArgumentException) {
+                // Retry with GBK charset for Windows Chinese-named ZIP archives
+                continue
+            }
+        }
+        return null
+    }
+
     private fun unwrapSingleTopFolder(entries: Map<String, ByteArray>): Map<String, ByteArray> {
         if (entries.isEmpty()) return entries
         val firstSegments = entries.keys.map { key ->
@@ -356,6 +420,8 @@ class GamePackageManager(private val rootDir: File) {
 
     private fun replaceDirectory(stagingDir: File, targetDir: File) {
         if (targetDir.exists()) {
+            // Ensure previously read-only classes.dex files can be removed cleanly on upgrade
+            targetDir.walkBottomUp().forEach { runCatching { it.setWritable(true) } }
             targetDir.deleteRecursively()
         }
         if (!stagingDir.renameTo(targetDir)) {
@@ -418,6 +484,7 @@ class GamePackageManager(private val rootDir: File) {
 
     companion object {
         const val ROOT_FOLDER_NAME = "imported_games"
+        const val PLUGIN_MANIFEST_FILE_NAME = "plugin.json"
         const val MANIFEST_FILE_NAME = "manifest.json"
         const val META_FILE_NAME = ".gamebox_meta.json"
         const val VIRTUAL_HOST = "gamebox.local"

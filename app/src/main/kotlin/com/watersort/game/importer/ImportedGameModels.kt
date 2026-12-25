@@ -5,8 +5,21 @@ import com.watersort.game.hub.GameCategory
 import com.watersort.game.hub.GameRuleStep
 import com.watersort.game.hub.MiniGameDescriptor
 
+enum class GameRuntimeType(val id: String) {
+    NATIVE_DEX("native_dex"),
+    HTML5("html5");
+
+    companion object {
+        fun fromId(raw: String?): GameRuntimeType =
+            entries.find { it.id.equals(raw, ignoreCase = true) } ?: HTML5
+    }
+}
+
 /**
- * Metadata for a user-imported offline HTML5 / ZIP mini-game package stored in app-private storage.
+ * Metadata for a user-imported offline mini-game stored in app-private storage.
+ * Supports BOTH:
+ * - [GameRuntimeType.NATIVE_DEX]: Pure native Kotlin / Jetpack Compose plugins (`.gbplugin` / `.zip` with `classes.dex`)
+ * - [GameRuntimeType.HTML5]: Offline HTML5 packages (`.html` / `.zip`)
  */
 data class ImportedGameRecord(
     val id: String,
@@ -16,6 +29,9 @@ data class ImportedGameRecord(
     val iconEmoji: String,
     val categoryId: String,
     val entryFile: String,
+    val runtimeType: GameRuntimeType = GameRuntimeType.HTML5,
+    val entryClass: String = "",
+    val minApiVersion: Int = 1,
     val accentStartHex: String,
     val accentEndHex: String,
     val rules: List<GameRuleStep>,
@@ -30,22 +46,29 @@ data class ImportedGameRecord(
             "board" -> GameCategory.BOARD
             else -> GameCategory.IMPORTED
         }
+        val isNative = runtimeType == GameRuntimeType.NATIVE_DEX
         return MiniGameDescriptor(
             id = id,
             title = title,
             subtitle = subtitle,
             category = cat,
-            iconEmoji = iconEmoji.ifBlank { "🕹️" },
-            accentStart = parseHexColor(accentStartHex, Color(0xFF0EA5E9)),
-            accentEnd = parseHexColor(accentEndHex, Color(0xFF6366F1)),
+            iconEmoji = iconEmoji.ifBlank { if (isNative) "⚡" else "🕹️" },
+            accentStart = parseHexColor(accentStartHex, Color(0xFF6366F1)),
+            accentEnd = parseHexColor(accentEndHex, Color(0xFFEC4899)),
             available = true,
             hasInteractiveTutorial = false,
             isImported = true,
+            isNativePlugin = isNative,
             version = version,
             rules = rules.ifEmpty {
                 listOf(
-                    GameRuleStep("🕹️", "离线游玩", "这是您自行导入的离线小游戏，无需联网即可随时畅玩。"),
-                    GameRuleStep("💾", "进度保存", "最高分与残局数据保存在本机，后续覆盖更新游戏包不会丢失记录。"),
+                    GameRuleStep(
+                        if (isNative) "⚡" else "🕹️",
+                        if (isNative) "纯原生插件" else "离线游玩",
+                        if (isNative) "这是动态加载的纯原生 Kotlin / Jetpack Compose 插件，原生渲染流畅运行，无需重装 App。"
+                        else "这是您自行导入的离线小游戏，无需联网即可随时畅玩。"
+                    ),
+                    GameRuleStep("💾", "进度保存", "最高分与残局数据保存在本机，后续覆盖更新插件包不会丢失记录。"),
                     GameRuleStep("↻", "重新开始", "点击右上角刷新按钮可立即重新开始当前游戏。")
                 )
             },
@@ -150,6 +173,9 @@ object SimpleJsonCodec {
             "iconEmoji" to record.iconEmoji,
             "category" to record.categoryId,
             "entry" to record.entryFile,
+            "runtimeType" to record.runtimeType.id,
+            "entryClass" to record.entryClass,
+            "minApiVersion" to record.minApiVersion,
             "accentStart" to record.accentStartHex,
             "accentEnd" to record.accentEndHex,
             "importedAtMs" to record.importedAtMs,
@@ -171,6 +197,7 @@ object SimpleJsonCodec {
         fallbackId: String,
         fallbackTitle: String,
         fallbackEntry: String = "index.html",
+        defaultRuntime: GameRuntimeType = GameRuntimeType.HTML5,
         importedAtMs: Long = System.currentTimeMillis(),
         packageSizeBytes: Long = 0L
     ): ImportedGameRecord? {
@@ -178,14 +205,24 @@ object SimpleJsonCodec {
         val rawId = obj["id"]?.toString()?.takeIf { it.isNotBlank() } ?: fallbackId
         val id = ImportedGameRecord.sanitizeId(rawId)
         val title = obj["title"]?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: fallbackTitle
-        val subtitle = obj["subtitle"]?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: "自定义导入 · 离线畅玩"
+        val entryClass = obj["entryClass"]?.toString()?.trim().orEmpty()
+        val explicitRuntime = obj["runtimeType"]?.toString()?.trim()
+        val runtimeType = when {
+            !explicitRuntime.isNullOrEmpty() -> GameRuntimeType.fromId(explicitRuntime)
+            entryClass.isNotEmpty() -> GameRuntimeType.NATIVE_DEX
+            else -> defaultRuntime
+        }
+        val subtitle = obj["subtitle"]?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+            ?: if (runtimeType == GameRuntimeType.NATIVE_DEX) "纯原生 Kotlin 插件 · 离线畅玩" else "自定义导入 · 离线畅玩"
         val version = obj["version"]?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: "1.0.0"
-        val iconEmoji = obj["iconEmoji"]?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: "🕹️"
+        val iconEmoji = obj["iconEmoji"]?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+            ?: if (runtimeType == GameRuntimeType.NATIVE_DEX) "⚡" else "🕹️"
         val categoryId = obj["category"]?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: "imported"
-        val entryFile = obj["entry"]?.toString()?.trim()?.replace('\\', '/')?.removePrefix("/")
-            ?.takeIf { it.isNotEmpty() && !it.contains("..") } ?: fallbackEntry
-        val accentStart = obj["accentStart"]?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: "#0EA5E9"
-        val accentEnd = obj["accentEnd"]?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: "#6366F1"
+        val rawEntry = (obj["dexFile"] ?: obj["entry"])?.toString()?.trim()?.replace('\\', '/')?.removePrefix("/")
+        val entryFile = rawEntry?.takeIf { it.isNotEmpty() && !it.contains("..") } ?: fallbackEntry
+        val minApiVersion = (obj["minApiVersion"] as? Number)?.toInt() ?: 1
+        val accentStart = obj["accentStart"]?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: "#6366F1"
+        val accentEnd = obj["accentEnd"]?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: "#EC4899"
         val savedAt = (obj["importedAtMs"] as? Number)?.toLong() ?: importedAtMs
         val sizeBytes = (obj["packageSizeBytes"] as? Number)?.toLong() ?: packageSizeBytes
 
@@ -216,6 +253,9 @@ object SimpleJsonCodec {
             iconEmoji = iconEmoji.take(6),
             categoryId = categoryId,
             entryFile = entryFile,
+            runtimeType = runtimeType,
+            entryClass = entryClass,
+            minApiVersion = minApiVersion,
             accentStartHex = accentStart,
             accentEndHex = accentEnd,
             rules = rulesList,

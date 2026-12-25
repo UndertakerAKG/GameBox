@@ -32,43 +32,45 @@
 - **💾 全游戏残局续玩**：退出自动保存残局进度，再次进入可弹窗提醒「是否要继续上一局游戏？」，并支持设置为 *每次询问 / 自动继续 / 每次新开*。
 - **🔓 自由选关不丢最新进度**：关卡制游戏可任意选择任意关卡重玩或跳关，独立保留「最新进度」并支持一键返回。
 - **🎓 零门槛入门**：每款游戏均附带图文规则说明（`?`）与首次自动触发的手把手互动教程关。
-- **📦 自行导入离线小游戏（v2.3.0 新增）**：无需重新安装 App，直接在大厅点击 **「➕ 导入」** 即可导入 `.zip` / `.gamebox` 游戏包或单文件 `.html` 离线小游戏，自动融入大厅卡片、支持原生存档/最高分/音效桥接，同 ID 重新导入即可无损热更新！
+- **⚡ 原生 Kotlin / Jetpack Compose 插件热导入（v2.4.0 新增）**：无需重新安装 App，直接导入编译好的 `.gbplugin` / `.zip` 原生插件包（`plugin.json` + `classes.dex`），宿主通过 `InMemoryDexClassLoader`（Android 14+ 安全合规）动态加载并原生渲染 Jetpack Compose UI，零 WebView 开销，同 ID 覆盖升级不丢进度！同时向下兼容纯离线 `.html` / `.zip` 小游戏包。
 
 ---
 
-## 📦 自行导入游戏包规范
+## ⚡ 原生 Kotlin / Jetpack Compose 插件开发与导入
 
-支持两种格式，**100% 离线沙盒运行**（通过虚拟本地域名 `https://gamebox.local/` 提供本地资源并阻断外部网络请求）：
+项目采用多模块架构：
+- `:plugin-api`：稳定的宿主-插件通信协议（`NativeGamePlugin`、`PluginHostBridge`）
+- `:plugin-space-shooter`：示例纯原生 Kotlin/Compose 游戏插件 **「🚀 星际战机」**（完整 60fps Canvas 弹幕射击、Boss 波次、三发散射/护盾/全屏脉冲道具、适老化按键与残局续玩）
 
-1. **单文件 `.html`**（最简便）：任意自包含 HTML5 游戏，自动读取 `<title>` 作为名称；亦可在 `<head>` 内嵌入 `<script type="application/json" id="gamebox-manifest">{ ... }</script>` 声明图标、配色和玩法说明。
-2. **`.zip` / `.gamebox` 游戏包**（推荐）：包含 `index.html`、本地资源以及可选的 `manifest.json`：
+### 一键编译新的 `.gbplugin` 原生插件包
 
-```json
-{
-  "id": "flappy_sky",
-  "title": "飞扬小鸟",
-  "subtitle": "点击振翅 · 穿越云柱",
-  "version": "1.0.0",
-  "iconEmoji": "🐦",
-  "category": "arcade",
-  "entry": "index.html",
-  "accentStart": "#38BDF8",
-  "accentEnd": "#22C55E",
-  "rules": [
-    { "icon": "👆", "title": "轻点起飞", "description": "点击屏幕或底部按键控制小鸟振翅。" }
-  ],
-  "tips": ["保持匀速轻点更容易穿越管道。"]
+```bash
+# 编译并打包成仅 ~52 KB 的独立原生插件包（plugin.json + classes.dex）
+./gradlew :plugin-space-shooter:packagePlugin --no-configuration-cache
+```
+
+生成的 `.gbplugin` 位于 `plugin-space-shooter/build/outputs/plugin/`（也会自动同步到 `app/src/main/assets/sample_games/` 作为内置一键体验示例）。
+
+### 插件协议 (`:plugin-api`)
+
+插件模块只需以 `compileOnly` 引入 `:plugin-api` 与 Compose 依赖，实现 `NativeGamePlugin` 接口：
+
+```kotlin
+class MyNativeGamePlugin : NativeGamePlugin {
+    override val pluginId = "my_native_game"
+    override val title = "我的原生游戏"
+    override val subtitle = "纯原生 Kotlin/Compose"
+    override val version = "1.0.0"
+    override val iconEmoji = "🎮"
+
+    @Composable
+    override fun Content(host: PluginHostBridge) {
+        // 直接使用原生 Jetpack Compose UI / Canvas 与宿主原生音效、存档、适老大按键交互！
+    }
 }
 ```
 
-### 原生增强桥接（`window.GameBoxBridge`）
-导入游戏可直接调用以下 JS 接口与原生合集联动：
-- `getGameInfo()`：获取当前主题、适老化按键挡位（`small`/`medium`/`large`/`xlarge`）、历史最高分等 JSON 配置
-- `saveBestScore(score)` / `getBestScore()`：持久化最高分并实时同步到大厅卡片
-- `incrementWins()` / `advanceStage(stage)`：记录通关局数与关卡进度
-- `saveState(summary, payload)` / `loadState()` / `clearState()`：接入合集统一的「是否继续上一局？」残局续玩弹窗
-- `playSound('select' | 'merge' | 'complete' | 'win' | 'lose' | 'undo' | 'invalid')`：调用原生合集 PCM 音效与震动反馈
-- `exitGame()`：返回合集大厅
+宿主自动将 `NativeGamePlugin`、Compose Runtime、Material 3 和 Kotlin 标准库通过双亲委派共享给插件 `classes.dex`，无需在插件内重复打包框架代码。
 
 ---
 
@@ -77,11 +79,14 @@
 需要 **JDK 17+** 与 **Android SDK (API 36)**：
 
 ```bash
-# 编译 Debug APK
-./gradlew assembleDebug
+# 1. 编译示例原生插件包 (.gbplugin)
+./gradlew :plugin-space-shooter:packagePlugin --no-configuration-cache
 
-# 运行全部核心引擎与游戏导入器单元测试
-./gradlew testDebugUnitTest
+# 2. 编译游戏盒子 Debug APK
+./gradlew :app:assembleDebug
+
+# 3. 运行全部 25 项核心引擎与插件导入单元测试
+./gradlew :app:testDebugUnitTest
 ```
 
 生成的 APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。

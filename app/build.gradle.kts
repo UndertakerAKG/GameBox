@@ -11,8 +11,8 @@ android {
     applicationId = "com.watersort.game"
     minSdk = 24
     targetSdk = 36
-    versionCode = 5
-    versionName = "2.3.0"
+    versionCode = 7
+    versionName = "2.4.0"
   }
 
   buildTypes {
@@ -45,6 +45,8 @@ android {
 }
 
 dependencies {
+  implementation(project(":plugin-api"))
+
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)
   androidTestImplementation(composeBom)

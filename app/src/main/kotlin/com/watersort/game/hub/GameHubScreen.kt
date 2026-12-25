@@ -601,13 +601,13 @@ private fun ArcadeGameGridCard(
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (game.isImported && !hasSavedSnapshot) {
                     Text(
-                        text = "导入",
+                        text = if (game.isNativePlugin) "⚡原生" else "导入",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF0EA5E9))
+                            .background(if (game.isNativePlugin) Color(0xFF8B5CF6) else Color(0xFF0EA5E9))
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
@@ -840,7 +840,7 @@ private fun EmptyImportedGamesCard(
             color = palette.textPrimary
         )
         Text(
-            text = "支持导入 .zip / .gamebox 游戏包或单文件 .html 小游戏，无需重新安装 App 就能无限扩充离线游戏库！",
+            text = "支持导入纯原生 Kotlin/Compose 插件（.gbplugin / .zip）或离线小游戏，无需重新安装 App 就能无限扩充原生游戏库！",
             fontSize = 13.sp,
             lineHeight = 19.sp,
             color = palette.textSecondary

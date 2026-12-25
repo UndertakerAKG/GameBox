@@ -157,4 +157,94 @@ class GamePackageManagerTest {
             root.deleteRecursively()
         }
     }
+
+    private fun buildBinaryZip(entries: Map<String, ByteArray>): ByteArray {
+        val baos = ByteArrayOutputStream()
+        ZipOutputStream(baos).use { zos ->
+            for ((path, content) in entries) {
+                zos.putNextEntry(ZipEntry(path))
+                zos.write(content)
+                zos.closeEntry()
+            }
+        }
+        return baos.toByteArray()
+    }
+
+    @Test
+    fun `import native kotlin dex gbplugin validates magic header and supports inplace upgrade`() {
+        val root = createTempRoot()
+        try {
+            val mgr = GamePackageManager(root)
+            val validDexHeader = byteArrayOf(0x64, 0x65, 0x78, 0x0A, 0x30, 0x33, 0x39, 0x00, 0x01, 0x02)
+            val pluginJsonV1 = """
+                {
+                  "id": "space_shooter_native",
+                  "title": "星际战机",
+                  "version": "1.0.0",
+                  "iconEmoji": "🚀",
+                  "entryClass": "com.gamebox.plugin.spaceshooter.SpaceShooterPlugin",
+                  "dexFile": "classes.dex",
+                  "minApiVersion": 1
+                }
+            """.trimIndent()
+            val pkg1 = buildBinaryZip(
+                mapOf(
+                    "plugin.json" to pluginJsonV1.toByteArray(StandardCharsets.UTF_8),
+                    "classes.dex" to validDexHeader
+                )
+            )
+
+            val res1 = mgr.importFromStream(ByteArrayInputStream(pkg1), "SpaceShooter.gbplugin")
+            assertTrue(res1 is GameImportResult.Success)
+            val ok1 = res1 as GameImportResult.Success
+            assertFalse(ok1.isUpdate)
+            assertEquals(GameRuntimeType.NATIVE_DEX, ok1.record.runtimeType)
+            assertEquals("com.gamebox.plugin.spaceshooter.SpaceShooterPlugin", ok1.record.entryClass)
+            assertEquals("classes.dex", ok1.record.entryFile)
+
+            // Upgrade over previously read-only classes.dex must succeed cleanly
+            val pluginJsonV2 = pluginJsonV1.replace("1.0.0", "1.1.0")
+            val pkg2 = buildBinaryZip(
+                mapOf(
+                    "plugin.json" to pluginJsonV2.toByteArray(StandardCharsets.UTF_8),
+                    "classes.dex" to validDexHeader
+                )
+            )
+            val res2 = mgr.importFromStream(ByteArrayInputStream(pkg2), "SpaceShooter_v1.1.gbplugin")
+            assertTrue(res2 is GameImportResult.Success)
+            val ok2 = res2 as GameImportResult.Success
+            assertTrue(ok2.isUpdate)
+            assertEquals("1.1.0", ok2.record.version)
+
+            assertTrue(mgr.deleteGame(ok2.record.id))
+            assertTrue(mgr.listImportedGames().isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `native gbplugin rejects invalid dex magic and unsupported future api version`() {
+        val root = createTempRoot()
+        try {
+            val mgr = GamePackageManager(root)
+            val badDexPkg = buildBinaryZip(
+                mapOf(
+                    "plugin.json" to """{"id":"bad_dex","title":"Bad","entryClass":"com.x.Bad","dexFile":"classes.dex","minApiVersion":1}""".toByteArray(),
+                    "classes.dex" to "NOT_A_DEX_FILE".toByteArray()
+                )
+            )
+            assertTrue(mgr.importFromStream(ByteArrayInputStream(badDexPkg), "bad.gbplugin") is GameImportResult.Failure)
+
+            val futureApiPkg = buildBinaryZip(
+                mapOf(
+                    "plugin.json" to """{"id":"future","title":"Future","entryClass":"com.x.F","dexFile":"classes.dex","minApiVersion":99}""".toByteArray(),
+                    "classes.dex" to byteArrayOf(0x64, 0x65, 0x78, 0x0A, 0x30, 0x33, 0x39, 0x00)
+                )
+            )
+            assertTrue(mgr.importFromStream(ByteArrayInputStream(futureApiPkg), "future.gbplugin") is GameImportResult.Failure)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

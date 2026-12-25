@@ -9,7 +9,7 @@
     "id": "neon_breakout",
     "title": "霓虹打砖块",
     "subtitle": "弹球击碎 · 渐进关卡 · 粒子特效",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "iconEmoji": "🏓",
     "category": "arcade",
     "entry": "index.html",
@@ -112,6 +112,19 @@
 
 <script>
 (() => {
+  // Compatibility polyfill for Android WebView < 99
+  if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+      const rad = Math.min(Array.isArray(r) ? r[0] : (r || 0), w / 2, h / 2);
+      this.moveTo(x + rad, y);
+      this.arcTo(x + w, y, x + w, y + h, rad);
+      this.arcTo(x + w, y + h, x, y + h, rad);
+      this.arcTo(x, y + h, x, y, rad);
+      this.arcTo(x, y, x + w, y, rad);
+      this.closePath();
+      return this;
+    };
+  }
   const bridge = window.GameBoxBridge || null;
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
@@ -480,38 +493,69 @@
     }
   }
 
+  function syncSizeIfNeeded() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const nw = Math.floor(rect.width), nh = Math.floor(rect.height);
+    if (nw > 40 && nh > 40 && (nw !== W || nh !== H)) {
+      resize();
+    }
+  }
+
   function loop() {
+    syncSizeIfNeeded();
     step();
     draw();
     requestAnimationFrame(loop);
   }
 
-  // Pointer drag on canvas
+  // Touch + Pointer drag on canvas (works across all Android WebView versions)
   let dragging = false;
   function movePaddleToClientX(clientX) {
     const rect = canvas.getBoundingClientRect();
     paddle.x = Math.max(paddle.w / 2, Math.min(W - paddle.w / 2, clientX - rect.left));
   }
+  canvas.addEventListener('touchstart', e => {
+    if (e.touches && e.touches[0]) {
+      e.preventDefault();
+      dragging = true;
+      movePaddleToClientX(e.touches[0].clientX);
+      if (ballStuck) launchBall();
+    }
+  }, { passive: false });
+  canvas.addEventListener('touchmove', e => {
+    if (e.touches && e.touches[0]) {
+      e.preventDefault();
+      movePaddleToClientX(e.touches[0].clientX);
+    }
+  }, { passive: false });
+  canvas.addEventListener('touchend', () => { dragging = false; });
   canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') return;
     dragging = true;
     movePaddleToClientX(e.clientX);
     if (ballStuck) launchBall();
   });
   canvas.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
     if (dragging) movePaddleToClientX(e.clientX);
   });
   window.addEventListener('pointerup', () => { dragging = false; });
 
   // Senior-friendly buttons
   function bindHold(el, setter) {
-    el.addEventListener('pointerdown', e => { e.preventDefault(); setter(true); });
+    el.addEventListener('touchstart', e => { e.preventDefault(); setter(true); }, { passive: false });
+    el.addEventListener('touchend', e => { e.preventDefault(); setter(false); }, { passive: false });
+    el.addEventListener('touchcancel', () => setter(false));
+    el.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; e.preventDefault(); setter(true); });
     el.addEventListener('pointerup', () => setter(false));
     el.addEventListener('pointercancel', () => setter(false));
     el.addEventListener('pointerleave', () => setter(false));
   }
   bindHold(document.getElementById('btnLeft'), v => { moveLeft = v; });
   bindHold(document.getElementById('btnRight'), v => { moveRight = v; });
-  document.getElementById('btnLaunch').addEventListener('click', launchBall);
+  const launchBtn = document.getElementById('btnLaunch');
+  launchBtn.addEventListener('touchstart', e => { e.preventDefault(); launchBall(); }, { passive: false });
+  launchBtn.addEventListener('click', launchBall);
 
   // GameBox Host Lifecycle Hooks
   window.onGameBoxRestart = () => {

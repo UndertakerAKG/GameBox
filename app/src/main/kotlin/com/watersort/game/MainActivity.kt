@@ -36,7 +36,9 @@ import com.watersort.game.games.watermelon.WatermelonGameScreen
 import com.watersort.game.hub.GameHubScreen
 import com.watersort.game.hub.MiniGameCatalog
 import com.watersort.game.importer.GamePackageManager
+import com.watersort.game.importer.GameRuntimeType
 import com.watersort.game.importer.ImportedGamePlayerScreen
+import com.watersort.game.importer.NativePluginPlayerScreen
 import com.watersort.game.ui.WaterSortGameScreen
 import com.watersort.game.ui.WaterSortViewModel
 import com.watersort.game.ui.theme.WaterSortTheme
@@ -226,18 +228,32 @@ private fun OfflineMiniGameCollectionApp(
                     currentId?.let { id -> importedGames.find { it.id == id } ?: packageManager.getRecord(id) }
                 }
                 if (importedRecord != null) {
-                    ImportedGamePlayerScreen(
-                        record = importedRecord,
-                        packageManager = packageManager,
-                        palette = palette,
-                        themeStyle = waterSortState.themeStyle,
-                        storage = collectionStorage,
-                        audio = sharedAudio,
-                        controlSizeTier = controlSizeTier,
-                        resumePolicy = resumePolicy,
-                        onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
-                        onBackToHub = backToHub
-                    )
+                    if (importedRecord.runtimeType == GameRuntimeType.NATIVE_DEX) {
+                        NativePluginPlayerScreen(
+                            record = importedRecord,
+                            packageManager = packageManager,
+                            palette = palette,
+                            storage = collectionStorage,
+                            audio = sharedAudio,
+                            controlSizeTier = controlSizeTier,
+                            resumePolicy = resumePolicy,
+                            onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
+                            onBackToHub = backToHub
+                        )
+                    } else {
+                        ImportedGamePlayerScreen(
+                            record = importedRecord,
+                            packageManager = packageManager,
+                            palette = palette,
+                            themeStyle = waterSortState.themeStyle,
+                            storage = collectionStorage,
+                            audio = sharedAudio,
+                            controlSizeTier = controlSizeTier,
+                            resumePolicy = resumePolicy,
+                            onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
+                            onBackToHub = backToHub
+                        )
+                    }
                 } else {
                     GameHubScreen(
                         waterSortLatestLevel = waterSortState.maxUnlockedLevel,
@@ -270,8 +286,8 @@ private fun OfflineMiniGameCollectionApp(
                         onImportSampleGame = {
                             val result = packageManager.importFromAsset(
                                 context = context,
-                                assetPath = "sample_games/neon_breakout.html",
-                                displayName = "neon_breakout.html"
+                                assetPath = "sample_games/space_shooter.gbplugin",
+                                displayName = "星际战机-SpaceShooter.gbplugin"
                             )
                             importedGames = packageManager.listImportedGames()
                             result

@@ -27,6 +27,7 @@ data class MiniGameDescriptor(
     val available: Boolean = true,
     val hasInteractiveTutorial: Boolean = true,
     val isImported: Boolean = false,
+    val isNativePlugin: Boolean = false,
     val version: String? = null,
     val rules: List<GameRuleStep>,
     val tips: List<String> = emptyList()

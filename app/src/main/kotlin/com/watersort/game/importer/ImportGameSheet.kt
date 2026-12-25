@@ -80,13 +80,13 @@ fun ImportGameSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "📦 自行导入离线小游戏",
+                text = "⚡ 导入原生游戏插件",
                 fontSize = if (windowInfo.seniorMode) 22.sp else 20.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = palette.textPrimary
             )
             Text(
-                text = "无需重新安装 App！直接选择手机里的 .zip / .gamebox 游戏包或单文件 .html 小游戏，即可离线加入合集大厅。",
+                text = "无需重新安装 App！直接选择编译好的纯原生 Kotlin/Compose 插件包（.gbplugin / .zip），通过内存 DEX 类加载器原生流畅运行（同时兼容离线 .html 游戏包）。",
                 fontSize = if (windowInfo.seniorMode) 14.sp else 13.sp,
                 lineHeight = 20.sp,
                 color = palette.textSecondary
@@ -123,14 +123,14 @@ fun ImportGameSheet(
                 colors = ButtonDefaults.buttonColors(containerColor = palette.accentPrimary)
             ) {
                 Text(
-                    text = "📂 选择文件导入 (.zip / .gamebox / .html)",
+                    text = "📂 选择插件包导入 (.gbplugin / .zip)",
                     fontSize = if (windowInfo.seniorMode) 16.sp else 14.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (palette.isDark) Color(0xFF0A1228) else Color.White
                 )
             }
 
-            // Secondary 1-tap sample import so users can verify the feature right away
+            // Secondary 1-tap sample import so users can verify native Kotlin/Compose loading right away
             OutlinedButton(
                 onClick = onImportBuiltInSample,
                 modifier = Modifier
@@ -139,8 +139,8 @@ fun ImportGameSheet(
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Text(
-                    text = "🎁 一键体验：导入示例游戏「霓虹打砖块」",
-                    fontSize = if (windowInfo.seniorMode) 15.sp else 13.5.sp,
+                    text = "🚀 一键体验：导入原生 Kotlin 插件「星际战机」",
+                    fontSize = if (windowInfo.seniorMode) 14.5.sp else 13.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = palette.textPrimary
                 )
@@ -191,8 +191,9 @@ fun ImportGameSheet(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                val runtimeTag = if (rec.runtimeType == GameRuntimeType.NATIVE_DEX) "⚡原生" else "HTML5"
                                 Text(
-                                    text = "v${rec.version} · ${GamePackageManager.formatFileSize(rec.packageSizeBytes)}",
+                                    text = "$runtimeTag · v${rec.version} · ${GamePackageManager.formatFileSize(rec.packageSizeBytes)}",
                                     fontSize = 12.sp,
                                     color = palette.textSecondary,
                                     maxLines = 1
@@ -311,26 +312,13 @@ fun ImportGameSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "方式一：单文件 .html（最简单）",
+                        text = "⚡ 原生 Kotlin / Jetpack Compose 插件 (.gbplugin / .zip)",
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = palette.textPrimary
                     )
                     Text(
-                        text = "直接导入任意自包含的 HTML5 小游戏文件，自动读取 <title> 作为名称；也可用 <script type=\"application/json\" id=\"gamebox-manifest\"> 声明图标、配色和玩法说明。",
-                        fontSize = 12.5.sp,
-                        lineHeight = 18.sp,
-                        color = palette.textSecondary
-                    )
-
-                    Text(
-                        text = "方式二：.zip / .gamebox 游戏包（推荐）",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary
-                    )
-                    Text(
-                        text = "将 index.html、本地图片/脚本以及可选的 manifest.json 打包成 .zip 即可。同 id 再次导入会自动覆盖升级且保留原最高分与残局！",
+                        text = "实现 :plugin-api 模块的 NativeGamePlugin 接口并编译出仅含插件自身类的 classes.dex，与 plugin.json 一起打包成 .gbplugin（标准 ZIP）。宿主通过 InMemoryDexClassLoader 原生执行，零 WebView 开销、同 ID 覆盖更新不丢存档！",
                         fontSize = 12.5.sp,
                         lineHeight = 18.sp,
                         color = palette.textSecondary
@@ -339,12 +327,13 @@ fun ImportGameSheet(
                     Text(
                         text = """
                         {
-                          "id": "my_game",
-                          "title": "我的小游戏",
-                          "subtitle": "一句话介绍",
+                          "id": "space_shooter_native",
+                          "title": "星际战机",
                           "version": "1.0.0",
                           "iconEmoji": "🚀",
-                          "entry": "index.html"
+                          "entryClass": "com.gamebox.plugin.spaceshooter.SpaceShooterPlugin",
+                          "dexFile": "classes.dex",
+                          "minApiVersion": 1
                         }
                         """.trimIndent(),
                         fontSize = 11.5.sp,
@@ -359,16 +348,16 @@ fun ImportGameSheet(
                     )
 
                     Text(
-                        text = "原生增强桥接：window.GameBoxBridge",
+                        text = "宿主原生能力接口：PluginHostBridge",
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = palette.textPrimary
                     )
                     Text(
-                        text = "• saveBestScore(score) / getBestScore()：保存最高分\n" +
-                            "• saveState(summary, json) / loadState()：支持残局续玩\n" +
-                            "• playSound('select'|'merge'|'win'|'lose')：调用原生音效震动\n" +
-                            "• getGameInfo()：读取当前主题与适老大按键挡位",
+                        text = "• Content(host: PluginHostBridge)：直接编写纯原生 Jetpack Compose UI 与 Canvas\n" +
+                            "• host.playSound(...)：调用原生 PCM 音效与震动\n" +
+                            "• host.saveBestScore() / saveSnapshot()：同步最高分与残局续玩弹窗\n" +
+                            "• host.controlSize / themeColors：自动适配 4 挡适老化按键与全局主题",
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
                         color = palette.textSecondary
