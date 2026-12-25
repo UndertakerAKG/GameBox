@@ -3,6 +3,21 @@
   "updatedAt": "2026-12-25",
   "plugins": [
     {
+      "id": "starwatch_td",
+      "title": "星界守望",
+      "subtitle": "100关魔法塔防 · 怪物图鉴 · 4首原声",
+      "version": "1.0.0",
+      "iconEmoji": "🏰",
+      "category": "board",
+      "runtimeType": "html5",
+      "sizeBytes": 6160465,
+      "changelog": "10 大章节 100 关战役、4 种守护塔 + 2 大星界魔法、8 种怪物图鉴、3 种特别玩法与 4 首地形原声音乐，免重装一键热下载开玩！",
+      "repoPath": "plugins/packages/Starwatch-v1.0.0.zip",
+      "fileName": "Starwatch-v1.0.0.zip",
+      "accentStart": "#6366F1",
+      "accentEnd": "#D97706"
+    },
+    {
       "id": "space_shooter_native",
       "title": "星际战机",
       "subtitle": "纯原生 Kotlin/Compose 插件 · 星空弹幕 Boss 战",
