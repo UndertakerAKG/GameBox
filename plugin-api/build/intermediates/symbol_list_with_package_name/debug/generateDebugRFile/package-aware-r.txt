@@ -1,1 +1,0 @@
-com.watersort.game.plugin
