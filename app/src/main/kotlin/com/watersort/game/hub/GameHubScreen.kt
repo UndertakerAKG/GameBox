@@ -1,5 +1,8 @@
 package com.watersort.game.hub
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,6 +57,9 @@ import com.watersort.game.data.CollectionStorage
 import com.watersort.game.data.ControlSizeTier
 import com.watersort.game.data.ResumePolicy
 import com.watersort.game.engine.AppThemeStyle
+import com.watersort.game.importer.GameImportResult
+import com.watersort.game.importer.ImportGameSheet
+import com.watersort.game.importer.ImportedGameRecord
 import com.watersort.game.ui.theme.GameThemePalette
 import com.watersort.game.ui.theme.paletteFor
 
@@ -71,6 +77,7 @@ fun GameHubScreen(
     waterSortTutorialDone: Boolean,
     waterSortHasSnapshot: Boolean,
     collectionStorage: CollectionStorage,
+    importedGames: List<ImportedGameRecord>,
     themeStyle: AppThemeStyle,
     controlSizeTier: ControlSizeTier,
     resumePolicy: ResumePolicy,
@@ -81,6 +88,9 @@ fun GameHubScreen(
     onSelectResumePolicy: (ResumePolicy) -> Unit,
     onToggleSound: (Boolean) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
+    onImportFromUri: (Uri) -> GameImportResult,
+    onImportSampleGame: () -> GameImportResult,
+    onDeleteImportedGame: (String) -> Unit,
     onLaunchGame: (gameId: String, forceTutorial: Boolean) -> Unit
 ) {
     val palette = remember(themeStyle) { paletteFor(themeStyle) }
@@ -88,10 +98,54 @@ fun GameHubScreen(
     var selectedCategory by remember { mutableStateOf(GameCategory.ALL) }
     var previewRulesGame by remember { mutableStateOf<MiniGameDescriptor?>(null) }
     var showHubSettings by remember { mutableStateOf(false) }
+    var showImportSheet by remember { mutableStateOf(false) }
+    var importStatusMsg by remember { mutableStateOf<String?>(null) }
+    var importStatusIsError by remember { mutableStateOf(false) }
 
-    val filteredGames = remember(selectedCategory) {
-        if (selectedCategory == GameCategory.ALL) MiniGameCatalog.allGames
-        else MiniGameCatalog.allGames.filter { it.category == selectedCategory }
+    val handleImportResult: (GameImportResult) -> Unit = { res ->
+        when (res) {
+            is GameImportResult.Success -> {
+                importStatusIsError = false
+                importStatusMsg = if (res.isUpdate) {
+                    "🔄 已更新「${res.record.title}」(v${res.record.version})，原有最高分与进度已保留！"
+                } else {
+                    "✅ 成功导入「${res.record.title}」(v${res.record.version})，点击「开玩」或回到大厅即可游玩！"
+                }
+            }
+            is GameImportResult.Failure -> {
+                importStatusIsError = true
+                importStatusMsg = "⚠️ ${res.reason}"
+            }
+        }
+    }
+
+    val openDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            handleImportResult(onImportFromUri(uri))
+        }
+    }
+
+    val importedDescriptors = remember(importedGames) {
+        importedGames.map { it.toDescriptor() }
+    }
+    val allDescriptors = remember(importedDescriptors) {
+        MiniGameCatalog.allGames + importedDescriptors
+    }
+
+    val filteredGames = remember(selectedCategory, allDescriptors, importedDescriptors) {
+        when (selectedCategory) {
+            GameCategory.ALL -> allDescriptors
+            GameCategory.IMPORTED -> importedDescriptors
+            else -> allDescriptors.filter { it.category == selectedCategory }
+        }
+    }
+
+    fun categoryChipLabel(cat: GameCategory): String = when (cat) {
+        GameCategory.ALL -> "全部 (${allDescriptors.size})"
+        GameCategory.IMPORTED -> if (importedDescriptors.isNotEmpty()) "已导入 (${importedDescriptors.size})" else "已导入"
+        else -> cat.label
     }
 
     Box(
@@ -147,8 +201,8 @@ fun GameHubScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "🎮 离线小游戏合集",
-                        fontSize = 21.sp,
+                        text = "🎮 游戏盒子",
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = palette.textPrimary
                     )
@@ -163,7 +217,7 @@ fun GameHubScreen(
                     Text("游戏分类", fontSize = 13.sp, color = palette.textSecondary, fontWeight = FontWeight.SemiBold)
                     GameCategory.entries.forEach { cat ->
                         ErgonomicActionButton(
-                            text = cat.label,
+                            text = categoryChipLabel(cat),
                             palette = palette,
                             windowInfo = windowInfo,
                             highlighted = selectedCategory == cat,
@@ -175,10 +229,20 @@ fun GameHubScreen(
                     Spacer(modifier = Modifier.weight(1f))
 
                     ErgonomicActionButton(
-                        text = "🔘 按键：${controlSizeTier.label}",
+                        text = "📦 导入新游戏",
                         palette = palette,
                         windowInfo = windowInfo,
                         highlighted = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            importStatusMsg = null
+                            showImportSheet = true
+                        }
+                    )
+                    ErgonomicActionButton(
+                        text = "🔘 按键：${controlSizeTier.label}",
+                        palette = palette,
+                        windowInfo = windowInfo,
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { onSelectControlSize(controlSizeTier.next()) }
                     )
@@ -200,6 +264,18 @@ fun GameHubScreen(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    if (selectedCategory == GameCategory.IMPORTED && filteredGames.isEmpty()) {
+                        item(span = { GridItemSpan(windowInfo.hubGridColumns) }) {
+                            EmptyImportedGamesCard(
+                                palette = palette,
+                                windowInfo = windowInfo,
+                                onOpenImportSheet = {
+                                    importStatusMsg = null
+                                    showImportSheet = true
+                                }
+                            )
+                        }
+                    }
                     items(filteredGames, key = { it.id }) { game ->
                         val (progressLabel, hasSnap) = resolveCardBadge(
                             game = game,
@@ -249,8 +325,8 @@ fun GameHubScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "🎮 离线小游戏合集",
-                                    fontSize = if (windowInfo.isTablet) 26.sp else 21.sp,
+                                    text = "🎮 游戏盒子",
+                                    fontSize = if (windowInfo.isTablet) 26.sp else 22.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = palette.textPrimary,
                                     maxLines = 1,
@@ -269,19 +345,45 @@ fun GameHubScreen(
                             }
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
-                                text = "12 款全离线 · 残局续玩 · 自由选关 · 适老大按键",
+                                text = "${allDescriptors.size} 款离线游戏 · 支持自行导入 · 残局续玩",
                                 fontSize = if (windowInfo.isTablet) 13.5.sp else 11.5.sp,
                                 color = palette.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        SmallGlassCircleButton(
-                            label = "⚙",
-                            palette = palette,
-                            sizeDp = windowInfo.headerIconSize,
-                            onClick = { showHubSettings = true }
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .height(windowInfo.headerIconSize)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(palette.accentPrimary)
+                                    .clickable {
+                                        importStatusMsg = null
+                                        showImportSheet = true
+                                    }
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "➕ 导入",
+                                    fontSize = if (windowInfo.seniorMode) 14.5.sp else 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (palette.isDark) Color(0xFF0A1228) else Color.White,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                            SmallGlassCircleButton(
+                                label = "⚙",
+                                palette = palette,
+                                sizeDp = windowInfo.headerIconSize,
+                                onClick = { showHubSettings = true }
+                            )
+                        }
                     }
                 }
 
@@ -295,12 +397,25 @@ fun GameHubScreen(
                     ) {
                         GameCategory.entries.forEach { cat ->
                             GlassChipButton(
-                                text = cat.label,
+                                text = categoryChipLabel(cat),
                                 selected = selectedCategory == cat,
                                 palette = palette,
                                 onClick = { selectedCategory = cat }
                             )
                         }
+                    }
+                }
+
+                if (selectedCategory == GameCategory.IMPORTED && filteredGames.isEmpty()) {
+                    item(span = { GridItemSpan(cols) }) {
+                        EmptyImportedGamesCard(
+                            palette = palette,
+                            windowInfo = windowInfo,
+                            onOpenImportSheet = {
+                                importStatusMsg = null
+                                showImportSheet = true
+                            }
+                        )
                     }
                 }
 
@@ -331,8 +446,38 @@ fun GameHubScreen(
             SharedGameGuideSheet(
                 game = rulesTarget,
                 palette = palette,
-                onStartTutorial = { onLaunchGame(rulesTarget.id, true) },
+                onStartTutorial = if (rulesTarget.hasInteractiveTutorial) {
+                    { onLaunchGame(rulesTarget.id, true) }
+                } else null,
+                onDeleteImported = if (rulesTarget.isImported) {
+                    { onDeleteImportedGame(rulesTarget.id) }
+                } else null,
                 onDismiss = { previewRulesGame = null }
+            )
+        }
+
+        if (showImportSheet) {
+            ImportGameSheet(
+                importedGames = importedGames,
+                statusMessage = importStatusMsg,
+                statusIsError = importStatusIsError,
+                palette = palette,
+                windowInfo = windowInfo,
+                onPickFileToImport = {
+                    openDocumentLauncher.launch(arrayOf("*/*"))
+                },
+                onImportBuiltInSample = {
+                    handleImportResult(onImportSampleGame())
+                },
+                onPlayImported = { id ->
+                    onLaunchGame(id, false)
+                },
+                onDeleteImported = { id ->
+                    onDeleteImportedGame(id)
+                    importStatusIsError = false
+                    importStatusMsg = "🗑 已移除该导入游戏包。"
+                },
+                onDismiss = { showImportSheet = false }
             )
         }
 
@@ -371,6 +516,16 @@ private fun resolveCardBadge(
     }
 
     val hasSnap = collectionStorage.loadSnapshot(game.id) != null
+    if (game.isImported) {
+        val best = collectionStorage.getBestScore(game.id)
+        val wins = collectionStorage.getWins(game.id)
+        val label = when {
+            best > 0 -> "最高 $best 分 · v${game.version ?: "1.0.0"}"
+            wins > 0 -> "已通关 $wins 局 · v${game.version ?: "1.0.0"}"
+            else -> "已导入 · v${game.version ?: "1.0.0"}"
+        }
+        return label to hasSnap
+    }
     val label = when (game.id) {
         MiniGameCatalog.ID_LINKLINK,
         MiniGameCatalog.ID_MATCH3 -> {
@@ -444,6 +599,18 @@ private fun ArcadeGameGridCard(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (game.isImported && !hasSavedSnapshot) {
+                    Text(
+                        text = "导入",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFF0EA5E9))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
                 if (hasSavedSnapshot) {
                     Text(
                         text = "有残局",
@@ -552,7 +719,7 @@ private fun HubGlobalSettingsSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = "合集全局设置 (v${BuildConfig.VERSION_NAME})",
+                text = "游戏盒子 · 全局设置 (v${BuildConfig.VERSION_NAME})",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = palette.textPrimary
@@ -646,6 +813,47 @@ private fun HubGlobalSettingsSheet(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EmptyImportedGamesCard(
+    palette: GameThemePalette,
+    windowInfo: AdaptiveWindowInfo,
+    onOpenImportSheet: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(palette.surfaceGlass)
+            .border(1.2.dp, palette.surfaceBorder, RoundedCornerShape(22.dp))
+            .padding(horizontal = 20.dp, vertical = 26.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(text = "📦", fontSize = 42.sp)
+        Text(
+            text = "还没有自行导入的小游戏",
+            fontSize = if (windowInfo.seniorMode) 19.sp else 17.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = palette.textPrimary
+        )
+        Text(
+            text = "支持导入 .zip / .gamebox 游戏包或单文件 .html 小游戏，无需重新安装 App 就能无限扩充离线游戏库！",
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
+            color = palette.textSecondary
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        ErgonomicActionButton(
+            text = "➕ 立即导入游戏 / 体验示例",
+            palette = palette,
+            windowInfo = windowInfo,
+            highlighted = true,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onOpenImportSheet
+        )
     }
 }
 

@@ -35,6 +35,8 @@ import com.watersort.game.games.tetris.TetrisGameScreen
 import com.watersort.game.games.watermelon.WatermelonGameScreen
 import com.watersort.game.hub.GameHubScreen
 import com.watersort.game.hub.MiniGameCatalog
+import com.watersort.game.importer.GamePackageManager
+import com.watersort.game.importer.ImportedGamePlayerScreen
 import com.watersort.game.ui.WaterSortGameScreen
 import com.watersort.game.ui.WaterSortViewModel
 import com.watersort.game.ui.theme.WaterSortTheme
@@ -61,6 +63,7 @@ private fun OfflineMiniGameCollectionApp(
 ) {
     val context = LocalContext.current.applicationContext
     val collectionStorage = remember { CollectionStorage(context) }
+    val packageManager = remember { GamePackageManager(context) }
     val sharedAudio = remember { SoundEffectsManager(context) }
 
     DisposableEffect(Unit) {
@@ -72,6 +75,7 @@ private fun OfflineMiniGameCollectionApp(
 
     var controlSizeTier by remember { mutableStateOf(collectionStorage.controlSizeTier) }
     var resumePolicy by remember { mutableStateOf(collectionStorage.resumePolicy) }
+    var importedGames by remember { mutableStateOf(packageManager.listImportedGames()) }
 
     val waterSortState by waterSortViewModel.uiState.collectAsStateWithLifecycle()
     val palette = remember(waterSortState.themeStyle) { paletteFor(waterSortState.themeStyle) }
@@ -217,36 +221,75 @@ private fun OfflineMiniGameCollectionApp(
                 onBackToHub = backToHub
             )
 
-            else -> GameHubScreen(
-                waterSortLatestLevel = waterSortState.maxUnlockedLevel,
-                waterSortTotalStars = waterSortState.totalStars,
-                waterSortTutorialDone = waterSortState.tutorialCompletedOnce,
-                waterSortHasSnapshot = waterSortViewModel.hasSavedSnapshot(),
-                collectionStorage = collectionStorage,
-                themeStyle = waterSortState.themeStyle,
-                controlSizeTier = controlSizeTier,
-                resumePolicy = resumePolicy,
-                soundEnabled = waterSortState.soundEnabled,
-                hapticsEnabled = waterSortState.hapticsEnabled,
-                onSelectTheme = { waterSortViewModel.setThemeStyle(it) },
-                onSelectControlSize = { tier ->
-                    controlSizeTier = tier
-                    collectionStorage.controlSizeTier = tier
-                },
-                onSelectResumePolicy = { p ->
-                    resumePolicy = p
-                    collectionStorage.resumePolicy = p
-                },
-                onToggleSound = { waterSortViewModel.toggleSound(it) },
-                onToggleHaptics = { waterSortViewModel.toggleHaptics(it) },
-                onLaunchGame = { gameId, forceTutorial ->
-                    if (gameId == MiniGameCatalog.ID_WATER_SORT) {
-                        waterSortViewModel.enterWaterSort(forceTutorial = forceTutorial, resumePolicy = resumePolicy)
-                    }
-                    launchWithTutorial = forceTutorial
-                    activeGameId = gameId
+            else -> {
+                val importedRecord = remember(currentId, importedGames) {
+                    currentId?.let { id -> importedGames.find { it.id == id } ?: packageManager.getRecord(id) }
                 }
-            )
+                if (importedRecord != null) {
+                    ImportedGamePlayerScreen(
+                        record = importedRecord,
+                        packageManager = packageManager,
+                        palette = palette,
+                        themeStyle = waterSortState.themeStyle,
+                        storage = collectionStorage,
+                        audio = sharedAudio,
+                        controlSizeTier = controlSizeTier,
+                        resumePolicy = resumePolicy,
+                        onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
+                        onBackToHub = backToHub
+                    )
+                } else {
+                    GameHubScreen(
+                        waterSortLatestLevel = waterSortState.maxUnlockedLevel,
+                        waterSortTotalStars = waterSortState.totalStars,
+                        waterSortTutorialDone = waterSortState.tutorialCompletedOnce,
+                        waterSortHasSnapshot = waterSortViewModel.hasSavedSnapshot(),
+                        collectionStorage = collectionStorage,
+                        importedGames = importedGames,
+                        themeStyle = waterSortState.themeStyle,
+                        controlSizeTier = controlSizeTier,
+                        resumePolicy = resumePolicy,
+                        soundEnabled = waterSortState.soundEnabled,
+                        hapticsEnabled = waterSortState.hapticsEnabled,
+                        onSelectTheme = { waterSortViewModel.setThemeStyle(it) },
+                        onSelectControlSize = { tier ->
+                            controlSizeTier = tier
+                            collectionStorage.controlSizeTier = tier
+                        },
+                        onSelectResumePolicy = { p ->
+                            resumePolicy = p
+                            collectionStorage.resumePolicy = p
+                        },
+                        onToggleSound = { waterSortViewModel.toggleSound(it) },
+                        onToggleHaptics = { waterSortViewModel.toggleHaptics(it) },
+                        onImportFromUri = { uri ->
+                            val result = packageManager.importFromUri(context, uri)
+                            importedGames = packageManager.listImportedGames()
+                            result
+                        },
+                        onImportSampleGame = {
+                            val result = packageManager.importFromAsset(
+                                context = context,
+                                assetPath = "sample_games/neon_breakout.html",
+                                displayName = "neon_breakout.html"
+                            )
+                            importedGames = packageManager.listImportedGames()
+                            result
+                        },
+                        onDeleteImportedGame = { id ->
+                            packageManager.deleteGame(id)
+                            importedGames = packageManager.listImportedGames()
+                        },
+                        onLaunchGame = { gameId, forceTutorial ->
+                            if (gameId == MiniGameCatalog.ID_WATER_SORT) {
+                                waterSortViewModel.enterWaterSort(forceTutorial = forceTutorial, resumePolicy = resumePolicy)
+                            }
+                            launchWithTutorial = forceTutorial
+                            activeGameId = gameId
+                        }
+                    )
+                }
+            }
         }
     }
 }

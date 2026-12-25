@@ -42,6 +42,7 @@ fun SharedGameGuideSheet(
     game: MiniGameDescriptor,
     palette: GameThemePalette,
     onStartTutorial: (() -> Unit)?,
+    onDeleteImported: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -79,7 +80,9 @@ fun SharedGameGuideSheet(
                         color = palette.textPrimary
                     )
                     Text(
-                        text = "30 秒轻松掌握规则",
+                        text = if (game.isImported) {
+                            "自行导入的离线小游戏 · v${game.version ?: "1.0.0"}"
+                        } else "30 秒轻松掌握规则",
                         fontSize = 13.sp,
                         color = palette.textSecondary
                     )
@@ -193,6 +196,26 @@ fun SharedGameGuideSheet(
                     fontWeight = FontWeight.SemiBold,
                     color = palette.textPrimary
                 )
+            }
+
+            if (game.isImported && onDeleteImported != null) {
+                OutlinedButton(
+                    onClick = {
+                        onDismiss()
+                        onDeleteImported()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text(
+                        text = "🗑 移除此导入游戏",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFEF4444)
+                    )
+                }
             }
         }
     }

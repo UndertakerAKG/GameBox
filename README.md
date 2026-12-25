@@ -1,6 +1,6 @@
-# 🎮 GameBox · 离线小游戏合集 (Android)
+# 🎮 游戏盒子 · GameBox (Android)
 
-一款基于 **Kotlin + Jetpack Compose + Material 3** 开发的原生安卓离线小游戏合集，**100% 离线运行、零广告、纯代码绘制动效与合成音效**，内置 **12 款经典小游戏**，适配手机与平板横竖屏，并针对中老年玩家提供 4 挡适老化大按键模式。
+一款基于 **Kotlin + Jetpack Compose + Material 3** 开发的原生安卓离线小游戏合集，**100% 离线运行、零广告、纯代码绘制动效与合成音效**，内置 **12 款经典小游戏** 并支持 **自行导入离线游戏包**，适配手机与平板横竖屏，并针对中老年玩家提供 4 挡适老化大按键模式。
 
 > 📦 **直接下载安装包**：前往 [Releases](https://github.com/UndertakerAKG/GameBox/releases) 下载最新 APK（支持 Android 7.0 / API 24 及以上）。
 
@@ -32,6 +32,43 @@
 - **💾 全游戏残局续玩**：退出自动保存残局进度，再次进入可弹窗提醒「是否要继续上一局游戏？」，并支持设置为 *每次询问 / 自动继续 / 每次新开*。
 - **🔓 自由选关不丢最新进度**：关卡制游戏可任意选择任意关卡重玩或跳关，独立保留「最新进度」并支持一键返回。
 - **🎓 零门槛入门**：每款游戏均附带图文规则说明（`?`）与首次自动触发的手把手互动教程关。
+- **📦 自行导入离线小游戏（v2.3.0 新增）**：无需重新安装 App，直接在大厅点击 **「➕ 导入」** 即可导入 `.zip` / `.gamebox` 游戏包或单文件 `.html` 离线小游戏，自动融入大厅卡片、支持原生存档/最高分/音效桥接，同 ID 重新导入即可无损热更新！
+
+---
+
+## 📦 自行导入游戏包规范
+
+支持两种格式，**100% 离线沙盒运行**（通过虚拟本地域名 `https://gamebox.local/` 提供本地资源并阻断外部网络请求）：
+
+1. **单文件 `.html`**（最简便）：任意自包含 HTML5 游戏，自动读取 `<title>` 作为名称；亦可在 `<head>` 内嵌入 `<script type="application/json" id="gamebox-manifest">{ ... }</script>` 声明图标、配色和玩法说明。
+2. **`.zip` / `.gamebox` 游戏包**（推荐）：包含 `index.html`、本地资源以及可选的 `manifest.json`：
+
+```json
+{
+  "id": "flappy_sky",
+  "title": "飞扬小鸟",
+  "subtitle": "点击振翅 · 穿越云柱",
+  "version": "1.0.0",
+  "iconEmoji": "🐦",
+  "category": "arcade",
+  "entry": "index.html",
+  "accentStart": "#38BDF8",
+  "accentEnd": "#22C55E",
+  "rules": [
+    { "icon": "👆", "title": "轻点起飞", "description": "点击屏幕或底部按键控制小鸟振翅。" }
+  ],
+  "tips": ["保持匀速轻点更容易穿越管道。"]
+}
+```
+
+### 原生增强桥接（`window.GameBoxBridge`）
+导入游戏可直接调用以下 JS 接口与原生合集联动：
+- `getGameInfo()`：获取当前主题、适老化按键挡位（`small`/`medium`/`large`/`xlarge`）、历史最高分等 JSON 配置
+- `saveBestScore(score)` / `getBestScore()`：持久化最高分并实时同步到大厅卡片
+- `incrementWins()` / `advanceStage(stage)`：记录通关局数与关卡进度
+- `saveState(summary, payload)` / `loadState()` / `clearState()`：接入合集统一的「是否继续上一局？」残局续玩弹窗
+- `playSound('select' | 'merge' | 'complete' | 'win' | 'lose' | 'undo' | 'invalid')`：调用原生合集 PCM 音效与震动反馈
+- `exitGame()`：返回合集大厅
 
 ---
 
@@ -43,7 +80,7 @@
 # 编译 Debug APK
 ./gradlew assembleDebug
 
-# 运行全部 19 项核心引擎单元测试
+# 运行全部核心引擎与游戏导入器单元测试
 ./gradlew testDebugUnitTest
 ```
 

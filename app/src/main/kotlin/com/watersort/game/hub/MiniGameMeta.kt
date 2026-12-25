@@ -3,10 +3,11 @@ package com.watersort.game.hub
 import androidx.compose.ui.graphics.Color
 
 enum class GameCategory(val label: String) {
-    ALL("全部 (12)"),
+    ALL("全部"),
     PUZZLE("益智解谜"),
     ARCADE("经典街机"),
-    BOARD("棋牌策略")
+    BOARD("棋牌策略"),
+    IMPORTED("已导入")
 }
 
 data class GameRuleStep(
@@ -25,6 +26,8 @@ data class MiniGameDescriptor(
     val accentEnd: Color,
     val available: Boolean = true,
     val hasInteractiveTutorial: Boolean = true,
+    val isImported: Boolean = false,
+    val version: String? = null,
     val rules: List<GameRuleStep>,
     val tips: List<String> = emptyList()
 )

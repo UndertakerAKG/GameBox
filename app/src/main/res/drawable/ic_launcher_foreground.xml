@@ -4,39 +4,82 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Bottom Crimson liquid -->
+
+    <!-- Wireless signal arcs above controller -->
     <path
-        android:fillColor="#FF3B5C"
-        android:pathData="M41,66 L67,66 L67,72 C67,79.2 61.2,85 54,85 C46.8,85 41,79.2 41,72 Z" />
-    <!-- Middle Sunshine liquid -->
-    <path
-        android:fillColor="#FFC928"
-        android:pathData="M41,53 L67,53 L67,66.5 L41,66.5 Z" />
-    <!-- Top Azure liquid -->
-    <path
-        android:fillColor="#2196F3"
-        android:pathData="M41,40 L67,40 L67,53.5 L41,53.5 Z" />
-    <!-- Glass tube outline -->
-    <path
-        android:strokeColor="#F8FAFC"
-        android:strokeWidth="3.5"
+        android:strokeColor="#AA7DD3FC"
+        android:strokeWidth="2.1"
         android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M40,29 L40,72 C40,79.7 46.3,86 54,86 C61.7,86 68,79.7 68,72 L68,29" />
-    <!-- Glass flared rim -->
+        android:pathData="M48,32.5 Q54,28.0 60,32.5" />
     <path
-        android:strokeColor="#F8FAFC"
-        android:strokeWidth="3.5"
+        android:strokeColor="#667DD3FC"
+        android:strokeWidth="1.9"
         android:strokeLineCap="round"
-        android:pathData="M36,28 L72,28" />
-    <!-- Glossy left highlight -->
+        android:pathData="M44.5,28.5 Q54,22.2 63.5,28.5" />
+
+    <!-- Symmetric L / R shoulder bumpers -->
     <path
-        android:strokeColor="#80FFFFFF"
-        android:strokeWidth="2.5"
-        android:strokeLineCap="round"
-        android:pathData="M45,35 L45,70" />
-    <!-- Sparkle star -->
+        android:fillColor="#CBD5E1"
+        android:pathData="M33.5,39.8 C33.5,37.2 35.8,36.0 39.0,36.0 L45.0,36.0 C46.8,36.0 47.6,37.2 47.6,39.2 L47.6,41.5 L33.5,41.5 Z" />
     <path
-        android:fillColor="#FFE066"
-        android:pathData="M78,26 L80,31 L85,33 L80,35 L78,40 L76,35 L71,33 L76,31 Z" />
+        android:fillColor="#CBD5E1"
+        android:pathData="M60.4,39.2 C60.4,37.2 61.2,36.0 63.0,36.0 L69.0,36.0 C72.2,36.0 74.5,37.2 74.5,39.8 L74.5,41.5 L60.4,41.5 Z" />
+
+    <!-- Soft drop shadow under gamepad -->
+    <path
+        android:fillColor="#40090D1F"
+        android:pathData="M36.5,42.3 L71.5,42.3 C78.5,42.3 82.0,47.0 83.0,54.6 C84.0,62.2 84.2,68.4 81.5,72.4 C78.8,76.3 73.0,76.6 69.5,73.0 C67.0,70.4 65.2,67.2 62.8,66.0 L45.2,66.0 C42.8,67.2 41.0,70.4 38.5,73.0 C35.0,76.6 29.2,76.3 26.5,72.4 C23.8,68.4 24.0,62.2 25.0,54.6 C26.0,47.0 29.5,42.3 36.5,42.3 Z" />
+
+    <!-- Main ergonomic symmetric gamepad body -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M36.5,39.5 L71.5,39.5 C78.5,39.5 82.0,44.2 83.0,51.8 C84.0,59.4 84.2,65.6 81.5,69.6 C78.8,73.5 73.0,73.8 69.5,70.2 C67.0,67.6 65.2,64.4 62.8,63.2 L45.2,63.2 C42.8,64.4 41.0,67.6 38.5,70.2 C35.0,73.8 29.2,73.5 26.5,69.6 C23.8,65.6 24.0,59.4 25.0,51.8 C26.0,44.2 29.5,39.5 36.5,39.5 Z" />
+
+    <!-- Subtle bottom depth shading -->
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M45.2,60.4 L62.8,60.4 C65.2,61.6 67.0,64.8 69.5,67.4 C72.6,70.6 77.6,70.6 80.6,67.4 C81.6,66.2 82.4,64.6 82.9,62.8 C83.8,66.4 83.2,68.4 81.5,69.6 C78.8,73.5 73.0,73.8 69.5,70.2 C67.0,67.6 65.2,64.4 62.8,63.2 L45.2,63.2 C42.8,64.4 41.0,67.6 38.5,70.2 C35.0,73.8 29.2,73.5 26.5,69.6 C24.8,68.4 24.2,66.4 25.1,62.8 C25.6,64.6 26.4,66.2 27.4,67.4 C30.4,70.6 35.4,70.6 38.5,67.4 C41.0,64.8 42.8,61.6 45.2,60.4 Z" />
+
+    <!-- Left D-Pad socket ring -->
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M38,44.0 A8.5,8.5 0 1,0 38,61.0 A8.5,8.5 0 1,0 38,44.0 Z" />
+
+    <!-- Left Cross D-Pad (crisp dark navy) -->
+    <path
+        android:fillColor="#1E293B"
+        android:pathData="M35.8,46.0 L40.2,46.0 C40.8,46.0 41.3,46.5 41.3,47.1 L41.3,49.2 L43.4,49.2 C44.0,49.2 44.5,49.7 44.5,50.3 L44.5,54.7 C44.5,55.3 44.0,55.8 43.4,55.8 L41.3,55.8 L41.3,57.9 C41.3,58.5 40.8,59.0 40.2,59.0 L35.8,59.0 C35.2,59.0 34.7,58.5 34.7,57.9 L34.7,55.8 L32.6,55.8 C32.0,55.8 31.5,55.3 31.5,54.7 L31.5,50.3 C31.5,49.7 32.0,49.2 32.6,49.2 L34.7,49.2 L34.7,47.1 C34.7,46.5 35.2,46.0 35.8,46.0 Z" />
+    <path
+        android:fillColor="#475569"
+        android:pathData="M38,51.1 A1.4,1.4 0 1,0 38,53.9 A1.4,1.4 0 1,0 38,51.1 Z" />
+
+    <!-- Right ABXY button socket ring -->
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M70,44.0 A8.5,8.5 0 1,0 70,61.0 A8.5,8.5 0 1,0 70,44.0 Z" />
+
+    <!-- Right 4 Arcade Buttons -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M70,45.2 A2.7,2.7 0 1,0 70,50.6 A2.7,2.7 0 1,0 70,45.2 Z" />
+    <path
+        android:fillColor="#22C55E"
+        android:pathData="M70,54.4 A2.7,2.7 0 1,0 70,59.8 A2.7,2.7 0 1,0 70,54.4 Z" />
+    <path
+        android:fillColor="#0EA5E9"
+        android:pathData="M65.4,49.8 A2.7,2.7 0 1,0 65.4,55.2 A2.7,2.7 0 1,0 65.4,49.8 Z" />
+    <path
+        android:fillColor="#F43F5E"
+        android:pathData="M74.6,49.8 A2.7,2.7 0 1,0 74.6,55.2 A2.7,2.7 0 1,0 74.6,49.8 Z" />
+
+    <!-- Center Start / Select pills & glowing cyan power LED -->
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M49.5,52.0 L52.5,52.0 C53.0,52.0 53.4,52.4 53.4,52.9 C53.4,53.4 53.0,53.8 52.5,53.8 L49.5,53.8 C49.0,53.8 48.6,53.4 48.6,52.9 C48.6,52.4 49.0,52.0 49.5,52.0 Z" />
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M55.5,52.0 L58.5,52.0 C59.0,52.0 59.4,52.4 59.4,52.9 C59.4,53.4 59.0,53.8 58.5,53.8 L55.5,53.8 C55.0,53.8 54.6,53.4 54.6,52.9 C54.6,52.4 55.0,52.0 55.5,52.0 Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M54,44.6 A1.9,1.9 0 1,0 54,48.4 A1.9,1.9 0 1,0 54,44.6 Z" />
 </vector>
