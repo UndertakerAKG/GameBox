@@ -302,7 +302,7 @@ fun AppOtaUpdateSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (mirrorPrefix.isBlank()) "🌐 更新线路（优先 GitCode 国内直连，CDN/GitHub 兜底）" else "🌐 已优先使用自定义镜像",
+                text = if (mirrorPrefix.isBlank()) "🌐 更新线路（优先 GitCode 国内直连，GitHub 自动兜底）" else "🌐 已优先使用自定义镜像",
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = palette.textSecondary

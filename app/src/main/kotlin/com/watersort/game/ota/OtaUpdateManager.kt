@@ -132,17 +132,10 @@ object OtaUpdateManager {
     const val GITHUB_LATEST_RELEASE_API =
         "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases/latest"
 
-    /** Verified China-accessible GitHub file acceleration mirrors used automatically when no VPN is active. */
+    /** Verified China-accessible GitHub file acceleration mirrors used as real-time fallback. */
     val BUILTIN_GITHUB_MIRRORS: List<Pair<String, String>> = listOf(
         "https://gh-proxy.com/" to "国内加速镜像 1 (gh-proxy)",
         "https://ghproxy.net/" to "国内加速镜像 2 (ghproxy.net)"
-    )
-
-    /** Multi-edge jsDelivr CDN hosts (fast & accessible in Mainland China without VPN). */
-    private val JSDELIVR_HOSTS: List<Pair<String, String>> = listOf(
-        "https://gcore.jsdelivr.net" to "Gcore CDN（免梯子）",
-        "https://cdn.jsdelivr.net" to "jsDelivr CDN（免梯子）",
-        "https://fastly.jsdelivr.net" to "Fastly CDN（免梯子）"
     )
 
     private const val CONNECT_TIMEOUT_MS = 6_500
@@ -176,12 +169,12 @@ object OtaUpdateManager {
     }
 
     /**
-     * Builds an ordered list of `(url, displayLabel)` candidates for any file inside this repo:
+     * Builds an ordered list of `(url, displayLabel)` candidates for any file inside this repo
+     * (100% real-time, NO stale CDN caches!):
      * 1. Optional user custom mirror
      * 2. **GitCode Domestic Direct (`api.gitcode.com`)** — #1 Zero-VPN China primary!
-     * 3. Multi-edge jsDelivr CDNs (Gcore / jsDelivr / Fastly)
-     * 4. Built-in China GitHub acceleration mirrors
-     * 5. GitHub Raw direct fallback
+     * 3. Built-in China GitHub acceleration mirrors (real-time proxy)
+     * 4. GitHub Raw direct fallback
      */
     fun buildRepoFileUrls(repoPath: String, customMirrorPrefix: String = ""): List<Pair<String, String>> {
         val clean = repoPath.trimStart('/')
@@ -191,9 +184,6 @@ object OtaUpdateManager {
             list.add(applyMirror(rawUrl, customMirrorPrefix) to "自定义加速镜像")
         }
         list.add(gitCodeRawUrlForRepoPath(clean) to "GitCode 国内直连")
-        for ((host, label) in JSDELIVR_HOSTS) {
-            list.add("$host/gh/$REPO_OWNER/$REPO_NAME@$DEFAULT_BRANCH/$clean" to label)
-        }
         for ((mirror, label) in BUILTIN_GITHUB_MIRRORS) {
             list.add(applyMirror(rawUrl, mirror) to label)
         }

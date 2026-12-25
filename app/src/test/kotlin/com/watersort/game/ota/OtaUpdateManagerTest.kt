@@ -99,13 +99,14 @@ class OtaUpdateManagerTest {
             sourceLabel = "GitCode 国内直连"
         )
         assertNotNull(rel)
-        assertEquals("v2.6.0", rel!!.tagName)
+        assertEquals("v2.6.1", rel!!.tagName)
         assertTrue(rel.apkDownloadUrl.startsWith("https://gitcode.com/"))
         assertTrue(rel.fallbackApkUrl.startsWith("https://github.com/"))
         assertTrue(rel.extraMirrorPrefixes.isNotEmpty())
 
         val repoUrls = OtaUpdateManager.buildRepoFileUrls("ota/latest.json")
         assertTrue(repoUrls.first().first.startsWith("https://api.gitcode.com/"))
+        assertTrue("jsDelivr CDN should be removed", repoUrls.none { it.first.contains("jsdelivr.net") })
         assertTrue(repoUrls.last().first.contains("raw.githubusercontent.com"))
 
         val apkUrls = OtaUpdateManager.buildApkDownloadUrls(

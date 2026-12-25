@@ -1,13 +1,13 @@
-{
-  "tagName": "v2.6.0",
-  "versionCode": 10,
-  "title": "v2.6.0 · GitCode 国内直连 OTA 主线路",
-  "releaseNotes": "1. 正式接入国内 GitCode（zeroone01/GameBox）作为第一优先主线路：检查新版、在线游戏插件库与 13MB 本体 APK 全部国内免梯子高速直连！\n2. 保留多节点 jsDelivr CDN 与 GitHub 镜像作为自动容灾备用线路，永不失联。",
-  "apkName": "GameBox-v2.6.0.apk",
-  "apkDownloadUrl": "https://gitcode.com/zeroone01/GameBox/releases/download/v2.6.0/GameBox-v2.6.0.apk",
-  "fallbackApkUrl": "https://github.com/UndertakerAKG/GameBox/releases/download/v2.6.0/GameBox-v2.6.0.apk",
+﻿{
+  "tagName": "v2.6.1",
+  "versionCode": 11,
+  "title": "v2.6.1 路 绉婚櫎 CDN 缂撳瓨锛岀函瀹炴椂 GitCode 鍥藉唴鐩磋繛 OTA",
+  "releaseNotes": "1. 褰诲簳绉婚櫎瀛樺湪缂撳瓨寤惰繜鐨?jsDelivr CDN 绾胯矾锛屾敼涓?100% 瀹炴椂鐩磋繛鍥藉唴 GitCode锛坺eroone01/GameBox锛夛紝鍙戠増鍗冲埢鍙鍑猴紝闆跺欢杩熴€佸厤姊瓙锛乗n2. 淇濈暀鍥藉唴瀹炴椂鍔犻€熼暅鍍忎笌 GitHub 鐩磋繛浣滀负鑷姩鍏滃簳绾胯矾銆?,
+  "apkName": "GameBox-v2.6.1.apk",
+  "apkDownloadUrl": "https://gitcode.com/zeroone01/GameBox/releases/download/v2.6.1/GameBox-v2.6.1.apk",
+  "fallbackApkUrl": "https://github.com/UndertakerAKG/GameBox/releases/download/v2.6.1/GameBox-v2.6.1.apk",
   "apkSizeBytes": 13032423,
-  "htmlUrl": "https://gitcode.com/zeroone01/GameBox/releases/tag/v2.6.0",
+  "htmlUrl": "https://gitcode.com/zeroone01/GameBox/releases/tag/v2.6.1",
   "apkMirrors": [
     "https://gh-proxy.com/",
     "https://ghproxy.net/"
