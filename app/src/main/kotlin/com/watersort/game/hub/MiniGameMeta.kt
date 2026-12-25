@@ -46,6 +46,7 @@ object MiniGameCatalog {
     const val ID_SNAKE = "snake"
     const val ID_MEMORY = "memory"
     const val ID_MATCH3 = "match3"
+    const val ID_STARWATCH = "starwatch"
 
     val waterSortGame = MiniGameDescriptor(
         id = ID_WATER_SORT,
@@ -241,6 +242,26 @@ object MiniGameCatalog {
         tips = listOf("优先在棋盘底部制造消除，容易引发多次自动连锁消！")
     )
 
+    val starwatchGame = MiniGameDescriptor(
+        id = ID_STARWATCH,
+        title = "星界守望",
+        subtitle = "100关魔法塔防 · 怪物图鉴",
+        category = GameCategory.BOARD,
+        iconEmoji = "🏰",
+        accentStart = Color(0xFF6366F1),
+        accentEnd = Color(0xFFD97706),
+        hasInteractiveTutorial = false,
+        rules = listOf(
+            GameRuleStep("🗼", "建造与升级守护塔", "选择翡翠箭塔（迅捷对空）、烈焰炮塔（范围爆破）、秘法之塔（无视护甲）或寒霜之塔（减速），点击战场空法阵即可建造，点击已建塔可升级或出售。"),
+            GameRuleStep("☄️", "释放星界魔法", "点击「陨星坠落」造成范围高伤，点击「寒霜禁锢」冻结强敌；提前召唤下一波还能赚取额外星币！"),
+            GameRuleStep("📖", "100 关战役与怪物图鉴", "涵盖 10 大章节 100 关、无尽守望 / 秘法试炼 / 疾风突袭 3 种特别玩法，以及完整 8 种怪物图鉴与 4 首地形原声音乐！")
+        ),
+        tips = listOf(
+            "首次进入会自动开启 7 步互动训练营，完成后解锁全部特别玩法！",
+            "面对高护甲兽人与首领时优先升级秘法之塔，配合寒霜之塔减速效果最佳。"
+        )
+    )
+
     val allGames: List<MiniGameDescriptor> = listOf(
         waterSortGame,
         game2048,
@@ -253,7 +274,8 @@ object MiniGameCatalog {
         gomokuGame,
         snakeGame,
         memoryGame,
-        match3Game
+        match3Game,
+        starwatchGame
     )
 
     fun byId(id: String): MiniGameDescriptor? = allGames.find { it.id == id }

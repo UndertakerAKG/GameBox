@@ -1,0 +1,101 @@
+.hero-actions { display:flex; gap:14px; align-items:stretch }
+#guideBtn {
+  display:flex; align-items:center; justify-content:center; gap:10px;
+  border:1px solid #c5b47a; border-radius:8px; padding:0 17px;
+  color:#f4e6bb; background:linear-gradient(#254841ee,#0c2429f5);
+  box-shadow:0 4px 0 #04141a,0 8px 20px #0005;
+  font-size:15px; letter-spacing:1px; font-weight:600;
+}
+#guideBtn svg { width:23px; color:var(--gold) }
+#guideCount { font:14px Georgia,serif; color:#d5c492; letter-spacing:1px }
+#guideBtn:hover { background:#285249; border-color:#ffe4a0 }
+html:has(#guide[open]) { overflow:hidden }
+#guide {
+  width:min(880px,95vw); max-width:none; max-height:92vh; max-height:92dvh;
+  padding:24px 30px 30px; color:var(--ink);
+  background:radial-gradient(ellipse at 20% 0,#244942,transparent 70%),#0c2127;
+  border:1px solid #cfb773; border-radius:15px; box-shadow:inset 0 0 0 6px #10272a,inset 0 0 0 7px #b69f5c55,0 25px 80px #000a;
+  scrollbar-width:thin; scrollbar-color:#ae9d68 #142c30; overscroll-behavior:contain;
+}
+#guide::backdrop { background:#020c14cc; backdrop-filter:blur(5px) }
+.guide-header { display:flex; align-items:center; gap:20px; margin-bottom:17px }
+.guide-header h2 { margin:3px 0 0; font-size:25px; color:#f5e7bd; letter-spacing:4px }
+#guideProgress { margin-left:auto; color:var(--gold); font-size:13px; letter-spacing:1px }
+#guideClose { background:none; border:0; font-size:25px; color:#d6dfcb; width:38px; height:38px; border-radius:50% }
+#guideClose:hover { background:#fff1; color:#fff }
+#guide button:focus-visible,#guideBtn:focus-visible { outline:2px solid #f2cd78; outline-offset:3px }
+#guideGrid { display:grid; grid-template-columns:repeat(8,1fr); gap:9px; margin-bottom:20px }
+.guide-slot {
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  height:100px; background:linear-gradient(155deg,#153438,#091c22); padding:3px;
+  border:1px solid #a7c0ae42; border-radius:8px; color:#c7d8cc;
+}
+.guide-slot img { width:100%; height:69px; object-fit:contain; filter:drop-shadow(0 3px 3px #0008) }
+.guide-slot span { font-size:12px; white-space:nowrap; margin-top:2px }
+.guide-slot b { font:italic 30px Georgia,serif; position:relative; color:#829e95 }
+.guide-slot b::before { content:""; position:absolute; inset:50% auto auto 50%; width:38px; height:38px; transform:translate(-50%,-50%) rotate(45deg); border:1px solid #83b4a738; box-shadow:0 0 0 4px #83b4a709 }
+button.guide-slot:hover { border-color:#afbc92 }
+.guide-slot[aria-pressed=true] { color:#ffecb9; border-color:#f3d479; background:radial-gradient(#47857a,#1e4743); box-shadow:inset 0 0 12px #f6c35030,0 0 12px #f6c35024 }
+#guideEntry:not([hidden]),#guideEmpty:not([hidden]) { display:grid; border-radius:9px; overflow:hidden; border:1px solid #ae986455 }
+#guideEntry { grid-template-columns:38% auto; background:#0b1e23 }
+.guide-portrait,#guideEmpty {
+  position:relative; place-items:center;
+  background:radial-gradient(ellipse,#31756399,#04171eee),url('../assets/enchanted-forest.png') center/cover;
+}
+.guide-portrait { display:grid }
+.guide-notes p { text-wrap:pretty }
+.guide-portrait:before,.guide-portrait:after {
+  content:""; position:absolute; width:73%; aspect-ratio:1; border-radius:50%; border:1px solid #dac78477;
+  box-shadow:0 0 0 4px #95ead729,0 0 32px #76fde044,inset 0 0 30px #76fde044;
+}
+.guide-portrait:after { width:63%; border-style:dashed; box-shadow:none }
+.guide-portrait img { position:relative; z-index:1; width:87%; height:245px; object-fit:contain; filter:drop-shadow(0 12px 6px #0007) }
+.guide-notes { padding:26px 28px }
+.guide-type { font-size:12px; letter-spacing:2px; color:#85c9b9 }
+#guide h3 { font-size:24px; letter-spacing:2px; color:#f3e5bc; margin:6px 0 }
+#guide p { font-size:14px; line-height:1.75; color:#c3d6cd; margin:0 }
+.guide-notes dl { display:grid; grid-template-columns:repeat(4,1fr); margin:16px 0; padding:12px 0; background:#153337; border-radius:6px; text-align:center }
+.guide-notes dl div+div { border-left:1px solid #9cb6a444 }
+.guide-notes dt { color:#a5bfb5; font-size:12px }
+.guide-notes dd { font: bold 18px Georgia,serif; margin:4px 0 0; color:#ffedbe }
+.guide-notes h4 { color:var(--gold); margin:0 0 4px; font-size:14px; letter-spacing:2px }
+#guideEmpty { min-height:280px; text-align:center; align-content:center; background-image:linear-gradient(#081d22a8,#092025eb),url('../assets/enchanted-forest.png'); background-size:cover }
+#guideEmpty svg { width:60px; color:#e9ce88; filter:drop-shadow(0 0 15px #ffcf6599); margin-bottom:10px }
+@media(max-width:740px) {
+  #guide { padding:18px }
+  .guide-header { gap:7px; margin-bottom:12px }
+  .guide-header h2 { font-size:20px }
+  #guideProgress { font-size:12px }
+  #guideGrid { grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px }
+  .guide-slot { height:70px }
+  .guide-slot img { height:45px }
+  .guide-slot span { font-size:11px }
+  .guide-slot b { font-size:23px }
+  .guide-slot b::before { width:30px; height:30px }
+  #guideEntry { grid-template-columns:1fr }
+  .guide-portrait { height:clamp(94px,18vh,150px) }
+  .guide-portrait img { height:clamp(90px,17vh,145px) }
+  .guide-portrait:before { width:auto; height:88% }
+  .guide-portrait:after { width:auto; height:77% }
+  .guide-notes { padding:14px }
+  #guide h3 { font-size:20px; margin:3px 0 }
+  #guide p { font-size:13px }
+  .guide-notes dl { margin:10px 0; padding:8px 0 }
+  .guide-notes dt { font-size:11px }
+  .guide-notes dd { font-size:16px }
+  .hero-corner { display:none }
+}
+@media(max-width:520px) {
+  .hero-actions { gap:9px }
+  .hero-actions button { min-width:0; flex:1; white-space:nowrap }
+  #startBtn { padding:12px 8px; font-size:14px }
+  #guideBtn { padding:0 5px; font-size:13px; gap:5px; letter-spacing:0 }
+  #guideBtn svg { width:18px }
+  #guideCount { font-size:12px }
+}
+@media(max-width:360px) {
+  #startBtn span,#guideBtn svg { display:none }
+  .guide-slot span { font-size:10px }
+  #guide { padding:14px }
+}
+

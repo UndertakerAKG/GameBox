@@ -1,0 +1,35 @@
+/* GameBox Mobile & Tablet Ergonomic Fit (OPPO Find X8 Ultra & Pad Air 6 12.1" 7:5) */
+html, body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: contain;
+}
+
+/* Remove redundant outer spacing when hosted inside GameBox MiniGameScaffold */
+.shell {
+  padding-bottom: 18px;
+}
+
+/* Senior-friendly larger touch targets synced with GameBox 4-tier control size */
+body.gb-size-large .tower-choice,
+body.gb-size-xlarge .tower-choice {
+  min-height: 112px;
+}
+body.gb-size-large .wave-button,
+body.gb-size-xlarge .wave-button {
+  min-height: 64px;
+  font-size: 16px;
+}
+body.gb-size-large .spell,
+body.gb-size-xlarge .spell {
+  padding: 11px;
+}
+body.gb-size-xlarge .chapter-tab {
+  padding: 12px 16px;
+  font-size: 14px;
+}
+body.gb-size-xlarge .detail-actions button {
+  padding: 11px 14px;
+  font-size: 14px;
+}

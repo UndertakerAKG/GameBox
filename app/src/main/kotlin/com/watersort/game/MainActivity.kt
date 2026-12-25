@@ -32,6 +32,7 @@ import com.watersort.game.games.match3.Match3GameScreen
 import com.watersort.game.games.memory.MemoryGameScreen
 import com.watersort.game.games.minesweeper.MinesweeperGameScreen
 import com.watersort.game.games.snake.SnakeGameScreen
+import com.watersort.game.games.starwatch.StarwatchGameScreen
 import com.watersort.game.games.sudoku.SudokuGameScreen
 import com.watersort.game.games.tetris.TetrisGameScreen
 import com.watersort.game.games.watermelon.WatermelonGameScreen
@@ -251,6 +252,14 @@ private fun OfflineMiniGameCollectionApp(
                 resumePolicy = resumePolicy,
                 onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
                 startInTutorial = launchWithTutorial,
+                onBackToHub = backToHub
+            )
+
+            MiniGameCatalog.ID_STARWATCH -> StarwatchGameScreen(
+                palette = palette,
+                storage = collectionStorage,
+                audio = sharedAudio,
+                controlSizeTier = controlSizeTier,
                 onBackToHub = backToHub
             )
 

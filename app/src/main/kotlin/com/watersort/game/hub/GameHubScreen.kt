@@ -567,6 +567,16 @@ private fun resolveCardBadge(
             else "第 $latest 局 · 已通 $cleared/8"
         }
 
+        MiniGameCatalog.ID_STARWATCH -> {
+            val cleared = collectionStorage.getInt("sw_cleared_levels", 0)
+            val stars = collectionStorage.getInt("sw_total_stars", 0)
+            when {
+                cleared > 0 -> "已通 $cleared/100 关 · ★$stars"
+                collectionStorage.isTutorialDone(game.id) -> "100关战役 · 图鉴已开启"
+                else -> "100关塔防 · 含互动训练营"
+            }
+        }
+
         MiniGameCatalog.ID_2048,
         MiniGameCatalog.ID_WATERMELON,
         MiniGameCatalog.ID_TETRIS,
