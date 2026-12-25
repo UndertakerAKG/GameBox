@@ -3,8 +3,12 @@ package com.watersort.game.ota
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.watersort.game.data.ControlSizeTier
+import com.watersort.game.engine.AppThemeStyle
 import com.watersort.game.hub.AdaptiveWindowInfo
+import com.watersort.game.hub.GameVisualThemeCatalog
+import com.watersort.game.hub.MiniGameCatalog
 import com.watersort.game.importer.GameRuntimeType
+import com.watersort.game.ui.theme.paletteFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -103,8 +107,8 @@ class OtaUpdateManagerTest {
             sourceLabel = "GitCode 国内直连"
         )
         assertNotNull(rel)
-        assertEquals("v2.9.0", rel!!.tagName)
-        assertEquals("GameBox-2.9.0.apk", rel.apkName)
+        assertEquals("v3.0.0", rel!!.tagName)
+        assertEquals("GameBox-3.0.0.apk", rel.apkName)
         assertTrue(rel.apkDownloadUrl.startsWith("https://gitcode.com/"))
         assertTrue(rel.fallbackApkUrl.startsWith("https://github.com/"))
         assertTrue(rel.extraMirrorPrefixes.isNotEmpty())
@@ -133,7 +137,8 @@ class OtaUpdateManagerTest {
         )
         assertTrue(x8Port.isTallPhone)
         assertEquals(2, x8Port.hubGridColumns)
-        assertEquals(12.dp, x8Port.bottomErgonomicPadding)
+        assertEquals(5.dp, x8Port.gameHorizontalPadding)
+        assertTrue(x8Port.bottomErgonomicPadding <= 8.dp)
 
         // OPPO Find X8 Ultra Landscape (~905x411 dp)
         val x8Land = AdaptiveWindowInfo(
@@ -143,6 +148,7 @@ class OtaUpdateManagerTest {
         assertTrue(x8Land.isCompactPhoneLandscape)
         assertEquals(4, x8Land.hubGridColumns)
         assertTrue(x8Land.dpadKeyHeight <= 60.dp)
+        assertTrue(x8Land.twoPaneBoardWeight >= 1.70f)
 
         // OPPO Pad Air 6 12.1" 7:5 Landscape (~1400x990 dp at 2.0x)
         val padLand = AdaptiveWindowInfo(
@@ -153,7 +159,7 @@ class OtaUpdateManagerTest {
         assertTrue(padLand.isSquarishTablet)
         assertTrue(padLand.useTabletNavRail)
         assertEquals(4, padLand.hubGridColumns)
-        assertEquals(1.50f, padLand.twoPaneBoardWeight, 0.01f)
+        assertEquals(1.85f, padLand.twoPaneBoardWeight, 0.01f)
 
         // OPPO Pad Air 6 12.1" 7:5 Portrait (~990x1400 dp)
         val padPort = AdaptiveWindowInfo(
@@ -162,6 +168,13 @@ class OtaUpdateManagerTest {
         )
         assertTrue(padPort.isLargeTablet)
         assertEquals(3, padPort.hubGridColumns)
-        assertTrue(padPort.maxControlsWidth != Dp.Unspecified && padPort.maxControlsWidth <= 600.dp)
+        assertTrue(padPort.maxControlsWidth != Dp.Unspecified && padPort.maxControlsWidth <= 560.dp)
+
+        // All 13 built-in games must have distinct bespoke visual themes!
+        val darkPalette = paletteFor(AppThemeStyle.STARRY_NIGHT)
+        val patterns = MiniGameCatalog.allGames.map {
+            GameVisualThemeCatalog.styleFor(it, darkPalette).pattern
+        }.toSet()
+        assertEquals("Every built-in game should have its own distinct visual pattern", 13, patterns.size)
     }
 }

@@ -113,6 +113,7 @@ fun StarwatchGameScreen(
         tutorialBannerText = null,
         showRulesSheet = showRules,
         controlSizeTier = controlSizeTier,
+        immersiveFullBleed = true,
         onOpenLevels = null,
         onBackToHub = onBackToHub,
         onOpenRules = { showRules = true },
@@ -131,7 +132,6 @@ fun StarwatchGameScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .border(1.2.dp, palette.surfaceBorder, RoundedCornerShape(14.dp))
                 .background(bgColor)
         ) {
             AndroidView(

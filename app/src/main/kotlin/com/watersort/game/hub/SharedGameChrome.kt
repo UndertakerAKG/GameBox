@@ -92,9 +92,9 @@ fun ColumnScope.ResponsiveGameLayout(
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(
                 when {
-                    windowInfo.isLargeTablet -> 24.dp
-                    windowInfo.isTablet -> 18.dp
-                    else -> 12.dp
+                    windowInfo.isLargeTablet -> 16.dp
+                    windowInfo.isTablet -> 12.dp
+                    else -> 8.dp
                 }
             ),
             verticalAlignment = Alignment.CenterVertically
@@ -118,7 +118,7 @@ fun ColumnScope.ResponsiveGameLayout(
                         .widthIn(max = windowInfo.maxControlsWidth)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(
-                        if (windowInfo.isCompactPhoneLandscape) 7.dp else 10.dp,
+                        if (windowInfo.isCompactPhoneLandscape) 6.dp else 8.dp,
                         Alignment.CenterVertically
                     ),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -137,10 +137,9 @@ fun ColumnScope.ResponsiveGameLayout(
         Spacer(
             modifier = Modifier.height(
                 when {
-                    windowInfo.isLargeTablet -> 16.dp
-                    windowInfo.isTablet -> 14.dp
-                    windowInfo.isTallPhone -> 12.dp
-                    else -> 8.dp
+                    windowInfo.isLargeTablet -> 8.dp
+                    windowInfo.isTablet -> 6.dp
+                    else -> 5.dp
                 }
             )
         )
@@ -148,8 +147,11 @@ fun ColumnScope.ResponsiveGameLayout(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = windowInfo.maxControlsWidth)
+                .padding(
+                    horizontal = if (windowInfo.isTablet) 8.dp else 4.dp
+                )
                 .padding(bottom = windowInfo.bottomErgonomicPadding),
-            verticalArrangement = Arrangement.spacedBy(if (windowInfo.isLargeTablet) 10.dp else 8.dp),
+            verticalArrangement = Arrangement.spacedBy(if (windowInfo.isLargeTablet) 8.dp else 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             content = controlsContent
         )
@@ -157,9 +159,8 @@ fun ColumnScope.ResponsiveGameLayout(
 }
 
 /**
- * Shared themed scaffold for every mini-game in the Offline Collection.
- * Supports Phone & Tablet, Portrait & Landscape, optional Level Picker trigger on center title pill,
- * and Senior-friendly generous touch targets.
+ * Per-game bespoke scaffold with distinct atmospheric theme & compact single-row top bar
+ * so each mini-game has its own visual identity and maximizes active playfield area!
  */
 @Composable
 fun MiniGameScaffold(
@@ -170,6 +171,7 @@ fun MiniGameScaffold(
     tutorialBannerText: String?,
     showRulesSheet: Boolean,
     controlSizeTier: ControlSizeTier = ControlSizeTier.LARGE,
+    immersiveFullBleed: Boolean = false,
     onOpenLevels: (() -> Unit)? = null,
     onBackToHub: () -> Unit,
     onOpenRules: () -> Unit,
@@ -180,37 +182,16 @@ fun MiniGameScaffold(
     content: @Composable ColumnScope.(AdaptiveWindowInfo) -> Unit
 ) {
     val windowInfo = rememberAdaptiveWindowInfo(controlSizeTier)
+    val gameStyle = GameVisualThemeCatalog.styleFor(game, palette)
     BackHandler(onBack = onBackToHub)
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(palette.backgroundTop, palette.backgroundMid, palette.backgroundBottom)
-                )
-            )
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(palette.ambientOrb1, Color.Transparent),
-                    center = Offset(size.width * 0.14f, size.height * 0.15f),
-                    radius = size.width * 0.65f
-                ),
-                center = Offset(size.width * 0.14f, size.height * 0.15f),
-                radius = size.width * 0.65f
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(palette.ambientOrb2, Color.Transparent),
-                    center = Offset(size.width * 0.88f, size.height * 0.78f),
-                    radius = size.width * 0.65f
-                ),
-                center = Offset(size.width * 0.88f, size.height * 0.78f),
-                radius = size.width * 0.65f
-            )
-        }
+    Box(modifier = Modifier.fillMaxSize()) {
+        GameAtmosphereBackdrop(style = gameStyle)
+
+        val hPad = if (immersiveFullBleed) 0.dp else windowInfo.gameHorizontalPadding
+        val vPad = if (immersiveFullBleed) 2.dp else if (windowInfo.isCompactPhoneLandscape) 2.dp else 4.dp
+        val btnSize = if (immersiveFullBleed) 34.dp else windowInfo.compactGameHeaderIconSize
+        val headerShape = RoundedCornerShape(gameStyle.headerCornerRadius)
 
         Column(
             modifier = Modifier
@@ -218,22 +199,22 @@ fun MiniGameScaffold(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .displayCutoutPadding()
-                .padding(
-                    horizontal = windowInfo.horizontalPadding,
-                    vertical = if (windowInfo.isCompactPhoneLandscape) 4.dp else if (windowInfo.isLandscape) 8.dp else 10.dp
-                ),
+                .padding(horizontal = hPad, vertical = vPad),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Responsive Top Bar — center pill takes remaining width safely with ellipsis
+            // Ultra-compact single-row bespoke top bar — maximizes vertical space for the game board!
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = if (immersiveFullBleed) 6.dp else 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                SmallGlassCircleButton(
+                StyledHeaderButton(
                     label = "←",
-                    palette = palette,
-                    sizeDp = windowInfo.headerIconSize,
+                    style = gameStyle,
+                    sizeDp = btnSize,
+                    shape = headerShape,
                     onClick = onBackToHub
                 )
 
@@ -241,19 +222,21 @@ fun MiniGameScaffold(
                     Modifier.clickable(onClick = onOpenLevels)
                 } else Modifier
 
-                Column(
+                Row(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(palette.surfaceGlass)
+                        .height(btnSize)
+                        .clip(headerShape)
+                        .background(gameStyle.headerBg)
                         .border(
-                            1.dp,
-                            if (isTutorialMode) Color(0xAAFFD166) else palette.surfaceBorder,
-                            RoundedCornerShape(18.dp)
+                            1.1.dp,
+                            if (isTutorialMode) Color(0xCCFFD166) else gameStyle.headerBorder,
+                            headerShape
                         )
                         .then(levelClickMod)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = when {
@@ -261,74 +244,79 @@ fun MiniGameScaffold(
                             onOpenLevels != null -> "${game.iconEmoji} ${game.title} ▾"
                             else -> "${game.iconEmoji} ${game.title}"
                         },
-                        fontSize = windowInfo.headerTitleSize,
+                        fontSize = if (immersiveFullBleed) 13.5.sp else if (windowInfo.isLargeTablet) 16.sp else 14.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = palette.textPrimary,
+                        color = gameStyle.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = subtitle,
-                        fontSize = if (windowInfo.seniorMode) 12.sp else 11.sp,
-                        color = palette.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (subtitle.isNotBlank()) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = subtitle,
+                            fontSize = if (immersiveFullBleed) 11.sp else if (windowInfo.isLargeTablet) 13.sp else 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = gameStyle.accent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 if (isTutorialMode) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(palette.surfaceGlass)
-                            .border(1.dp, palette.surfaceBorder, RoundedCornerShape(16.dp))
+                            .height(btnSize)
+                            .clip(headerShape)
+                            .background(gameStyle.headerBg)
+                            .border(1.1.dp, gameStyle.headerBorder, headerShape)
                             .clickable(onClick = onSkipTutorial)
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "跳过",
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            color = palette.textPrimary,
+                            color = gameStyle.textPrimary,
                             maxLines = 1,
                             softWrap = false
                         )
                     }
                 } else {
-                    val btnSize = windowInfo.headerIconSize
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         if (onOpenLevels != null) {
-                            SmallGlassCircleButton(label = "☰", palette = palette, sizeDp = btnSize, onClick = onOpenLevels)
+                            StyledHeaderButton("☰", gameStyle, btnSize, headerShape, onOpenLevels)
                         }
-                        SmallGlassCircleButton(label = "?", palette = palette, sizeDp = btnSize, onClick = onOpenRules)
-                        SmallGlassCircleButton(label = "↻", palette = palette, sizeDp = btnSize, onClick = onRestart)
+                        StyledHeaderButton("?", gameStyle, btnSize, headerShape, onOpenRules)
+                        StyledHeaderButton("↻", gameStyle, btnSize, headerShape, onRestart)
                     }
                 }
             }
 
             if (tutorialBannerText != null) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(Color(0x33FFD166))
-                        .border(1.3.dp, Color(0xCCFFD166), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .border(1.2.dp, Color(0xCCFFD166), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = tutorialBannerText,
-                        fontSize = if (windowInfo.seniorMode) 14.sp else 12.5.sp,
-                        lineHeight = 19.sp,
+                        fontSize = if (windowInfo.seniorMode) 13.sp else 12.sp,
+                        lineHeight = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary,
+                        color = gameStyle.textPrimary,
                         textAlign = TextAlign.Center
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(if (immersiveFullBleed) 3.dp else 4.dp))
             content(windowInfo)
         }
 
@@ -340,6 +328,34 @@ fun MiniGameScaffold(
                 onDismiss = onCloseRules
             )
         }
+    }
+}
+
+@Composable
+private fun StyledHeaderButton(
+    label: String,
+    style: GameVisualStyle,
+    sizeDp: androidx.compose.ui.unit.Dp,
+    shape: RoundedCornerShape,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(sizeDp)
+            .clip(shape)
+            .background(style.headerBg)
+            .border(1.1.dp, style.headerBorder, shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = style.textPrimary,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 

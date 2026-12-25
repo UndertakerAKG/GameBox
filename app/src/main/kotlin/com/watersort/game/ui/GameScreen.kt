@@ -62,6 +62,8 @@ import com.watersort.game.engine.Bottle
 import com.watersort.game.engine.BottleSkin
 import com.watersort.game.engine.LevelGenerator
 import com.watersort.game.hub.AdaptiveWindowInfo
+import com.watersort.game.hub.GameAtmosphereBackdrop
+import com.watersort.game.hub.GameVisualThemeCatalog
 import com.watersort.game.hub.MiniGameCatalog
 import com.watersort.game.hub.ResumeGameDialog
 import com.watersort.game.hub.SharedGameGuideSheet
@@ -177,40 +179,12 @@ fun GameScreenContent(
         bottleRects.keys.retainAll(validKeys)
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        palette.backgroundTop,
-                        palette.backgroundMid,
-                        palette.backgroundBottom
-                    )
-                )
-            )
-    ) {
-        // Ambient dreamy background glow orbs
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(palette.ambientOrb1, Color.Transparent),
-                    center = Offset(size.width * 0.15f, size.height * 0.18f),
-                    radius = size.width * 0.65f
-                ),
-                center = Offset(size.width * 0.15f, size.height * 0.18f),
-                radius = size.width * 0.65f
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(palette.ambientOrb2, Color.Transparent),
-                    center = Offset(size.width * 0.88f, size.height * 0.72f),
-                    radius = size.width * 0.7f
-                ),
-                center = Offset(size.width * 0.88f, size.height * 0.72f),
-                radius = size.width * 0.7f
-            )
-        }
+    val waterSortStyle = remember(palette) {
+        GameVisualThemeCatalog.styleFor(MiniGameCatalog.waterSortGame, palette)
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        GameAtmosphereBackdrop(style = waterSortStyle)
 
         Column(
             modifier = Modifier
@@ -219,8 +193,8 @@ fun GameScreenContent(
                 .navigationBarsPadding()
                 .displayCutoutPadding()
                 .padding(
-                    horizontal = windowInfo.horizontalPadding,
-                    vertical = if (windowInfo.isCompactPhoneLandscape) 4.dp else 10.dp
+                    horizontal = windowInfo.gameHorizontalPadding,
+                    vertical = if (windowInfo.isCompactPhoneLandscape) 2.dp else 5.dp
                 ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -238,38 +212,34 @@ fun GameScreenContent(
                 onSkipTutorial = onSkipOrFinishTutorial
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             // Tutorial Step Card or Status Banner
             val bannerText = state.tutorialInstruction ?: state.statusBanner
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(if (windowInfo.isCompactPhoneLandscape) 34.dp else 46.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = bannerText != null,
-                    enter = fadeIn(),
-                    exit = fadeOut()
+            if (bannerText != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     val isTutorialHighlight = state.isTutorialMode && state.tutorialInstruction != null
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(18.dp))
                             .background(
                                 if (isTutorialHighlight) Color(0x33FFD166) else palette.surfaceGlass
                             )
                             .border(
                                 width = if (isTutorialHighlight) 1.5.dp else 1.dp,
                                 color = if (isTutorialHighlight) Color(0xCCFFD166) else palette.surfaceBorder,
-                                shape = RoundedCornerShape(20.dp)
+                                shape = RoundedCornerShape(18.dp)
                             )
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = bannerText ?: "",
-                            fontSize = if (isTutorialHighlight) 14.sp else 13.sp,
+                            text = bannerText,
+                            fontSize = if (isTutorialHighlight) 13.5.sp else 12.5.sp,
                             fontWeight = if (isTutorialHighlight) FontWeight.Bold else FontWeight.Medium,
                             color = palette.textPrimary,
                             textAlign = TextAlign.Center

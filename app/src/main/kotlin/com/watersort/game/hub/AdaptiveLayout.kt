@@ -61,23 +61,24 @@ data class AdaptiveWindowInfo(
     val tabletNavRailWidth: Dp
         get() = if (isLargeTablet) 268.dp else 236.dp
 
-    /** Max width for centered control decks so buttons don't over-stretch on 12.1" 7:5 Pad Portrait. */
+    /** Max width for centered control decks so buttons stay crisp and let the board dominate. */
     val maxControlsWidth: Dp
         get() = when {
-            isLargeTablet && !isLandscape -> 580.dp
-            isTablet && !isLandscape -> 520.dp
-            isLargeTablet && isLandscape -> 460.dp
+            isLargeTablet && !isLandscape -> 540.dp
+            isTablet && !isLandscape -> 480.dp
+            isLargeTablet && isLandscape -> 340.dp
+            isTablet && isLandscape -> 300.dp
             else -> Dp.Unspecified
         }
 
-    /** Board-to-controls horizontal weight ratio in 2-pane Landscape mode. */
+    /** Board-to-controls horizontal weight ratio in 2-pane Landscape mode (maximizes playfield!). */
     val twoPaneBoardWeight: Float
         get() = when {
-            isSquarishTablet -> 1.50f // Maximizes tall 7:5 canvas on OPPO Pad Air 6
-            isLargeTablet -> 1.42f
-            isTablet -> 1.34f
-            isTallPhone -> 1.28f // Balances 2.2:1 Find X8 Ultra landscape
-            else -> 1.20f
+            isSquarishTablet -> 1.85f // Gives 7:5 OPPO Pad Air 6 massive board area (~65-70% width)
+            isLargeTablet -> 1.78f
+            isTablet -> 1.65f
+            isTallPhone -> 1.72f // Maximizes board on 2.2:1 Find X8 Ultra landscape
+            else -> 1.55f
         }
 
     /** Primary action button height across all 4 tiers, height-safe in compact phone landscape. */
@@ -216,6 +217,31 @@ data class AdaptiveWindowInfo(
             return if (isLargeTablet) base + 8.dp else base
         }
 
+    /** Slimmer icon button diameter inside active games so the game playfield gets maximum height. */
+    val compactGameHeaderIconSize: Dp
+        get() {
+            val base = when (sizeTier) {
+                ControlSizeTier.SMALL -> 34.dp
+                ControlSizeTier.MEDIUM -> 36.dp
+                ControlSizeTier.LARGE -> 40.dp
+                ControlSizeTier.EXTRA_LARGE -> 44.dp
+            }
+            return when {
+                isLargeTablet -> base + 4.dp
+                isCompactPhoneLandscape -> 34.dp
+                else -> base
+            }
+        }
+
+    /** Tight horizontal edge margin inside games so boards expand nearly edge-to-edge. */
+    val gameHorizontalPadding: Dp
+        get() = when {
+            isLargeTablet -> 14.dp
+            isTablet -> 10.dp
+            isCompactPhoneLandscape -> 8.dp
+            else -> 5.dp
+        }
+
     val horizontalPadding: Dp
         get() = when {
             isLargeTablet -> 28.dp
@@ -226,9 +252,9 @@ data class AdaptiveWindowInfo(
 
     val bottomErgonomicPadding: Dp
         get() = when {
-            isTallPhone && !isLandscape -> 12.dp // Comfortable thumb zone on 2.2:1 Find X8 Ultra
-            isLargeTablet && !isLandscape -> 14.dp
-            else -> 4.dp
+            isTallPhone && !isLandscape -> 6.dp
+            isLargeTablet && !isLandscape -> 8.dp
+            else -> 2.dp
         }
 
     val hubGridSpacing: Dp

@@ -1,13 +1,13 @@
 {
-  "tagName": "v2.9.0",
-  "versionCode": 14,
-  "title": "v2.9.0 · 重磅新增第 13 款游戏「🏰 星界守望」100关魔法塔防图鉴版",
-  "releaseNotes": "1. 🏰 全新内置第 13 款大型策略游戏「星界守望 · 100关魔法塔防图鉴版」：10 大章节 100 关战役、4 大特色守护塔（翡翠箭塔/烈焰炮塔/秘法之塔/寒霜之塔）、2 大星界魔法（陨星坠落/寒霜禁锢）、8 种怪物完整图鉴、3 种特别玩法（无尽守望/秘法试炼/疾风突袭）、7 步互动训练营以及 4 首原创地形背景音乐！\n2. 💾 深度打通游戏盒子原生持久化存档，通关星数、100 关进度与怪物图鉴自动同步至大厅卡片并在后续 OTA 升级中永久保留；资源高清无损优化瘦身，100% 离线流畅运行。\n3. 正式签名 Release 包（GameBox-2.9.0.apk），支持从 v2.7.0 / v2.8.0 免梯子一键 OTA 无缝覆盖升级！",
-  "apkName": "GameBox-2.9.0.apk",
-  "apkDownloadUrl": "https://gitcode.com/zeroone01/GameBox/releases/download/v2.9.0/GameBox-2.9.0.apk",
-  "fallbackApkUrl": "https://github.com/UndertakerAKG/GameBox/releases/download/v2.9.0/GameBox-2.9.0.apk",
-  "apkSizeBytes": 14838987,
-  "htmlUrl": "https://gitcode.com/zeroone01/GameBox/releases/tag/v2.9.0",
+  "tagName": "v3.0.0",
+  "versionCode": 15,
+  "title": "v3.0.0 · 13 款游戏专属独立主题 UI + 超大画幅沉浸布局重塑",
+  "releaseNotes": "1. 🎨 一游一主题独立 UI 风格：彻底告别千篇一律的通用界面！13 款内置游戏各自拥有专属配色体系、定制背景纹理与顶栏造型——彩虹倒水瓶气泡实验室、2048 暖棕几何瓷砖、数独极简方格纸、扫雷战术雷达掩体、华容道朱红木纹花窗、大西瓜阳光果园、俄罗斯方块赛博霓虹网格、连连看樱粉花瓣、五子棋禅意山水木纹、贪吃蛇复古点阵屏、记忆翻牌星光丝绒牌桌、宝石消消乐水晶棱镜、星界守望深翡翠金星阵！\n2. 📐 游戏本体画幅大幅放大（+25%～45%）：顶栏重构为超紧凑单行状态条，游戏内左右边距极限压缩至 5dp（手机）/ 14dp（12.1 寸平板），横屏棋盘权重飙升至 1.85:1，星界守望与导入游戏全屏无边框直铺，让棋盘与战场真正占满屏幕主角位！\n3. 📦 正式签名 Release 包（GameBox-3.0.0.apk），支持从 v2.7.0+ 免梯子一键 OTA 无缝覆盖升级。",
+  "apkName": "GameBox-3.0.0.apk",
+  "apkDownloadUrl": "https://gitcode.com/zeroone01/GameBox/releases/download/v3.0.0/GameBox-3.0.0.apk",
+  "fallbackApkUrl": "https://github.com/UndertakerAKG/GameBox/releases/download/v3.0.0/GameBox-3.0.0.apk",
+  "apkSizeBytes": 14855371,
+  "htmlUrl": "https://gitcode.com/zeroone01/GameBox/releases/tag/v3.0.0",
   "apkMirrors": [
     "https://gh-proxy.com/",
     "https://ghproxy.net/"
