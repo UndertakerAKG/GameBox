@@ -58,8 +58,10 @@ import com.watersort.game.data.ControlSizeTier
 import com.watersort.game.data.ResumePolicy
 import com.watersort.game.engine.AppThemeStyle
 import com.watersort.game.importer.GameImportResult
+import com.watersort.game.importer.GamePackageManager
 import com.watersort.game.importer.ImportGameSheet
 import com.watersort.game.importer.ImportedGameRecord
+import com.watersort.game.ota.AppOtaUpdateSection
 import com.watersort.game.ui.theme.GameThemePalette
 import com.watersort.game.ui.theme.paletteFor
 
@@ -77,7 +79,9 @@ fun GameHubScreen(
     waterSortTutorialDone: Boolean,
     waterSortHasSnapshot: Boolean,
     collectionStorage: CollectionStorage,
+    packageManager: GamePackageManager,
     importedGames: List<ImportedGameRecord>,
+    otaMirrorPrefix: String,
     themeStyle: AppThemeStyle,
     controlSizeTier: ControlSizeTier,
     resumePolicy: ResumePolicy,
@@ -88,8 +92,10 @@ fun GameHubScreen(
     onSelectResumePolicy: (ResumePolicy) -> Unit,
     onToggleSound: (Boolean) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
+    onMirrorPrefixChange: (String) -> Unit,
     onImportFromUri: (Uri) -> GameImportResult,
     onImportSampleGame: () -> GameImportResult,
+    onRefreshImportedGames: () -> Unit,
     onDeleteImportedGame: (String) -> Unit,
     onLaunchGame: (gameId: String, forceTutorial: Boolean) -> Unit
 ) {
@@ -459,6 +465,8 @@ fun GameHubScreen(
         if (showImportSheet) {
             ImportGameSheet(
                 importedGames = importedGames,
+                packageManager = packageManager,
+                otaMirrorPrefix = otaMirrorPrefix,
                 statusMessage = importStatusMsg,
                 statusIsError = importStatusIsError,
                 palette = palette,
@@ -468,6 +476,10 @@ fun GameHubScreen(
                 },
                 onImportBuiltInSample = {
                     handleImportResult(onImportSampleGame())
+                },
+                onOnlinePluginInstalled = { res ->
+                    onRefreshImportedGames()
+                    handleImportResult(res)
                 },
                 onPlayImported = { id ->
                     onLaunchGame(id, false)
@@ -489,11 +501,13 @@ fun GameHubScreen(
                 resumePolicy = resumePolicy,
                 soundEnabled = soundEnabled,
                 hapticsEnabled = hapticsEnabled,
+                otaMirrorPrefix = otaMirrorPrefix,
                 onSelectTheme = onSelectTheme,
                 onSelectControlSize = onSelectControlSize,
                 onSelectResumePolicy = onSelectResumePolicy,
                 onToggleSound = onToggleSound,
                 onToggleHaptics = onToggleHaptics,
+                onMirrorPrefixChange = onMirrorPrefixChange,
                 onDismiss = { showHubSettings = false }
             )
         }
@@ -695,11 +709,13 @@ private fun HubGlobalSettingsSheet(
     resumePolicy: ResumePolicy,
     soundEnabled: Boolean,
     hapticsEnabled: Boolean,
+    otaMirrorPrefix: String,
     onSelectTheme: (AppThemeStyle) -> Unit,
     onSelectControlSize: (ControlSizeTier) -> Unit,
     onSelectResumePolicy: (ResumePolicy) -> Unit,
     onToggleSound: (Boolean) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
+    onMirrorPrefixChange: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -812,6 +828,12 @@ private fun HubGlobalSettingsSheet(
                     )
                 }
             }
+
+            AppOtaUpdateSection(
+                palette = palette,
+                mirrorPrefix = otaMirrorPrefix,
+                onMirrorPrefixChange = onMirrorPrefixChange
+            )
         }
     }
 }

@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>霓虹打砖块</title>
+  <script type="application/json" id="gamebox-manifest">
+  {
+    "id": "neon_breakout",
+    "title": "霓虹打砖块",
+    "subtitle": "弹球击碎 · 渐进关卡 · 粒子特效",
+    "version": "1.0.1",
+    "iconEmoji": "🏓",
+    "category": "arcade",
+    "entry": "index.html",
+    "accentStart": "#F97316",
+    "accentEnd": "#EC4899",
+    "rules": [
+      { "icon": "👆", "title": "拖动或按键移动", "description": "在屏幕上左右拖动，或按住底部左右大按键移动霓虹挡板接住弹球。" },
+      { "icon": "💥", "title": "击碎全部砖块", "description": "清光场上所有砖块即可进入下一关，关卡越高砖块越耐打、节奏越爽快！" },
+      { "icon": "🎁", "title": "接取增益道具", "description": "击碎砖块会随机掉落「加宽挡板」「额外生命」「分数加倍」光球。" }
+    ],
+    "tips": [
+      "用挡板左右边缘击球可以打出更尖锐的斜角，轻松打通上方缝隙！",
+      "退出后会自动保存当前关卡与残局，下次可无缝继续。"
+    ]
+  }
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 20% 15%, #1e293b 0%, #0f172a 55%, #090d1f 100%);
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex; flex-direction: column;
+    }
+    .hud {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px; gap: 8px;
+      background: rgba(255,255,255,0.06);
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+      flex-shrink: 0;
+    }
+    .pill {
+      background: rgba(15,23,42,0.65);
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 12px; padding: 5px 11px;
+      font-size: 13px; font-weight: 700; white-space: nowrap;
+    }
+    .pill span { color: #38bdf8; margin-left: 4px; }
+    .stage-wrap {
+      flex: 1; position: relative; min-height: 0; width: 100%;
+      display: flex; align-items: center; justify-content: center;
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+    .controls {
+      display: flex; gap: 10px; padding: 10px 14px 12px;
+      background: rgba(255,255,255,0.04);
+      border-top: 1px solid rgba(255,255,255,0.1);
+      flex-shrink: 0;
+    }
+    .ctrl-btn {
+      flex: 1; height: 56px; border-radius: 16px; border: 1.5px solid rgba(255,255,255,0.22);
+      background: linear-gradient(135deg, rgba(56,189,248,0.24), rgba(99,102,241,0.28));
+      color: #fff; font-size: 18px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .ctrl-btn:active { transform: scale(0.96); background: rgba(56,189,248,0.45); }
+    .ctrl-btn.launch {
+      flex: 0.9;
+      background: linear-gradient(135deg, #f97316, #ec4899);
+      border-color: rgba(255,255,255,0.4);
+    }
+    .overlay {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 12px;
+      background: rgba(9, 13, 31, 0.72); backdrop-filter: blur(4px);
+      text-align: center; padding: 24px;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h2 { font-size: 26px; font-weight: 900; }
+    .overlay p { font-size: 14px; color: #cbd5e1; max-width: 280px; line-height: 1.5; }
+    .overlay button {
+      margin-top: 6px; padding: 13px 32px; border-radius: 16px; border: none;
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      color: #090d1f; font-size: 16px; font-weight: 900;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="pill">关卡<span id="uiLevel">1</span></div>
+    <div class="pill">得分<span id="uiScore">0</span></div>
+    <div class="pill">最高<span id="uiBest">0</span></div>
+    <div class="pill">生命<span id="uiLives">❤️❤️❤️</span></div>
+  </div>
+  <div class="stage-wrap">
+    <canvas id="gameCanvas"></canvas>
+    <div id="overlay" class="overlay hidden">
+      <div id="ovEmoji" style="font-size:48px;">🏆</div>
+      <h2 id="ovTitle">通关成功！</h2>
+      <p id="ovDesc">点击继续下一关挑战</p>
+      <button id="ovBtn">继续挑战</button>
+    </div>
+  </div>
+  <div class="controls" id="controlsBar">
+    <button class="ctrl-btn" id="btnLeft">◀ 左移</button>
+    <button class="ctrl-btn launch" id="btnLaunch">🚀 发球</button>
+    <button class="ctrl-btn" id="btnRight">右移 ▶</button>
+  </div>
+
+<script>
+(() => {
+  // Compatibility polyfill for Android WebView < 99
+  if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+      const rad = Math.min(Array.isArray(r) ? r[0] : (r || 0), w / 2, h / 2);
+      this.moveTo(x + rad, y);
+      this.arcTo(x + w, y, x + w, y + h, rad);
+      this.arcTo(x + w, y + h, x, y + h, rad);
+      this.arcTo(x, y + h, x, y, rad);
+      this.arcTo(x, y, x + w, y, rad);
+      this.closePath();
+      return this;
+    };
+  }
+  const bridge = window.GameBoxBridge || null;
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const uiLevel = document.getElementById('uiLevel');
+  const uiScore = document.getElementById('uiScore');
+  const uiBest = document.getElementById('uiBest');
+  const uiLives = document.getElementById('uiLives');
+  const overlay = document.getElementById('overlay');
+  const ovEmoji = document.getElementById('ovEmoji');
+  const ovTitle = document.getElementById('ovTitle');
+  const ovDesc = document.getElementById('ovDesc');
+  const ovBtn = document.getElementById('ovBtn');
+
+  let W = 360, H = 480, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let level = 1, score = 0, bestScore = 0, lives = 3;
+  let paused = false, gameOver = false, levelCleared = false, ballStuck = true;
+  let moveLeft = false, moveRight = false;
+  let wideTimer = 0;
+
+  const paddle = { x: 180, y: 440, w: 96, baseW: 96, h: 15 };
+  const ball = { x: 180, y: 420, vx: 0, vy: 0, r: 8.5 };
+  let bricks = [];
+  let particles = [];
+  let powerups = [];
+
+  const COLORS = ['#f43f5e', '#f97316', '#facc15', '#22c55e', '#38bdf8', '#a855f7'];
+
+  function playSfx(name) {
+    try { if (bridge) bridge.playSound(name); } catch (_) {}
+  }
+
+  function applyControlSize(sizeId) {
+    const hMap = { small: 44, medium: 54, large: 66, xlarge: 78 };
+    const fMap = { small: 14, medium: 16, large: 19, xlarge: 22 };
+    const h = hMap[sizeId] || 58;
+    const f = fMap[sizeId] || 17;
+    document.querySelectorAll('.ctrl-btn').forEach(b => {
+      b.style.height = h + 'px';
+      b.style.fontSize = f + 'px';
+    });
+    resize();
+  }
+
+  function readHostConfig() {
+    try {
+      if (bridge) {
+        const info = JSON.parse(bridge.getGameInfo());
+        bestScore = info.bestScore || 0;
+        applyControlSize(info.controlSize || 'large');
+      }
+    } catch (_) {}
+    updateHud();
+  }
+
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    W = Math.max(240, Math.floor(rect.width));
+    H = Math.max(240, Math.floor(rect.height));
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paddle.baseW = Math.max(76, Math.min(130, W * 0.25));
+    paddle.w = wideTimer > 0 ? paddle.baseW * 1.45 : paddle.baseW;
+    paddle.y = H - 26;
+    paddle.x = Math.max(paddle.w / 2, Math.min(W - paddle.w / 2, paddle.x || W / 2));
+    if (ballStuck) {
+      ball.x = paddle.x;
+      ball.y = paddle.y - paddle.h / 2 - ball.r - 2;
+    }
+  }
+
+  function buildLevel(lv) {
+    bricks = [];
+    powerups = [];
+    const cols = W >= 540 ? 9 : 7;
+    const rows = Math.min(8, 4 + Math.floor((lv - 1) / 2));
+    const padX = 12, gap = 6, topY = 26;
+    const bw = (W - padX * 2 - gap * (cols - 1)) / cols;
+    const bh = Math.max(18, Math.min(26, H * 0.048));
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        // Checkerboard / pyramid gaps on higher levels for visual variety
+        if (lv >= 2 && (r + c + lv) % 7 === 0) continue;
+        const hp = (r === 0 && lv >= 2) ? 2 : (lv >= 4 && r <= 1 && c % 2 === 0 ? 2 : 1);
+        bricks.push({
+          rx: (padX + c * (bw + gap)) / W,
+          ry: (topY + r * (bh + gap)) / H,
+          rw: bw / W,
+          rh: bh / H,
+          hp, maxHp: hp,
+          color: COLORS[(r + lv - 1) % COLORS.length]
+        });
+      }
+    }
+    wideTimer = 0;
+    paddle.w = paddle.baseW;
+    ballStuck = true;
+    levelCleared = false;
+    gameOver = false;
+    overlay.classList.add('hidden');
+    ball.x = paddle.x;
+    ball.y = paddle.y - paddle.h / 2 - ball.r - 2;
+    updateHud();
+  }
+
+  function launchBall() {
+    if (!ballStuck || gameOver || levelCleared) return;
+    ballStuck = false;
+    const speed = Math.min(8.2, 4.8 + level * 0.42);
+    const angle = (-Math.PI / 2) + (Math.random() - 0.5) * 0.65;
+    ball.vx = Math.cos(angle) * speed;
+    ball.vy = Math.sin(angle) * speed;
+    playSfx('select');
+  }
+
+  function updateHud() {
+    uiLevel.textContent = level;
+    uiScore.textContent = score;
+    if (score > bestScore) {
+      bestScore = score;
+      try { if (bridge) bridge.saveBestScore(bestScore); } catch (_) {}
+    }
+    uiBest.textContent = bestScore;
+    uiLives.textContent = '❤️'.repeat(Math.max(0, lives)) || '💔';
+  }
+
+  function saveSnapshot() {
+    if (!bridge || gameOver || levelCleared) return;
+    try {
+      const payload = JSON.stringify({ level, score, lives, bricks });
+      bridge.saveState(`第 ${level} 关 · ${score} 分 · 剩 ${bricks.length} 砖`, payload);
+    } catch (_) {}
+  }
+
+  function spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 1.5 + Math.random() * 4;
+      particles.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: 1, color, r: 2.5 + Math.random() * 3
+      });
+    }
+  }
+
+  function showOverlay(emoji, title, desc, btnText, onClick) {
+    ovEmoji.textContent = emoji;
+    ovTitle.textContent = title;
+    ovDesc.textContent = desc;
+    ovBtn.textContent = btnText;
+    ovBtn.onclick = onClick;
+    overlay.classList.remove('hidden');
+  }
+
+  function step() {
+    const pSpeed = Math.max(6.5, W * 0.017);
+    if (moveLeft) paddle.x -= pSpeed;
+    if (moveRight) paddle.x += pSpeed;
+    paddle.x = Math.max(paddle.w / 2, Math.min(W - paddle.w / 2, paddle.x));
+
+    if (wideTimer > 0) {
+      wideTimer--;
+      if (wideTimer === 0) paddle.w = paddle.baseW;
+    }
+
+    if (ballStuck) {
+      ball.x = paddle.x;
+      ball.y = paddle.y - paddle.h / 2 - ball.r - 2;
+    } else if (!paused && !gameOver && !levelCleared) {
+      ball.x += ball.vx;
+      ball.y += ball.vy;
+
+      if (ball.x - ball.r < 0) { ball.x = ball.r; ball.vx = Math.abs(ball.vx); playSfx('select'); }
+      if (ball.x + ball.r > W) { ball.x = W - ball.r; ball.vx = -Math.abs(ball.vx); playSfx('select'); }
+      if (ball.y - ball.r < 0) { ball.y = ball.r; ball.vy = Math.abs(ball.vy); playSfx('select'); }
+
+      // Paddle bounce
+      const pTop = paddle.y - paddle.h / 2;
+      if (ball.vy > 0 && ball.y + ball.r >= pTop && ball.y - ball.r <= paddle.y + paddle.h / 2 &&
+          ball.x >= paddle.x - paddle.w / 2 - ball.r && ball.x <= paddle.x + paddle.w / 2 + ball.r) {
+        const hitPos = (ball.x - paddle.x) / (paddle.w / 2);
+        const speed = Math.hypot(ball.vx, ball.vy);
+        const angle = hitPos * 1.15 - Math.PI / 2;
+        ball.vx = Math.cos(angle) * speed;
+        ball.vy = -Math.abs(Math.sin(angle) * speed);
+        ball.y = pTop - ball.r - 0.5;
+        spawnParticles(ball.x, pTop, '#38bdf8', 7);
+        playSfx('select');
+      }
+
+      // Brick collisions
+      for (let i = bricks.length - 1; i >= 0; i--) {
+        const b = bricks[i];
+        const bx = b.rx * W, by = b.ry * H, bw = b.rw * W, bh = b.rh * H;
+        const nearX = Math.max(bx, Math.min(ball.x, bx + bw));
+        const nearY = Math.max(by, Math.min(ball.y, by + bh));
+        const dx = ball.x - nearX, dy = ball.y - nearY;
+        if (dx * dx + dy * dy <= ball.r * ball.r) {
+          if (Math.abs(dx) > Math.abs(dy)) ball.vx = -ball.vx; else ball.vy = -ball.vy;
+          b.hp--;
+          score += b.hp <= 0 ? 20 : 10;
+          spawnParticles(nearX, nearY, b.color, b.hp <= 0 ? 12 : 6);
+          if (b.hp <= 0) {
+            bricks.splice(i, 1);
+            playSfx('merge');
+            if (Math.random() < 0.16) {
+              const kinds = ['wide', 'bonus', 'life'];
+              const kind = kinds[Math.floor(Math.random() * kinds.length)];
+              powerups.push({ x: bx + bw / 2, y: by + bh / 2, vy: 2.6, kind });
+            }
+            if (bricks.length % 4 === 0) saveSnapshot();
+          } else {
+            playSfx('select');
+          }
+          updateHud();
+          break;
+        }
+      }
+
+      // Missed ball
+      if (ball.y - ball.r > H) {
+        lives--;
+        updateHud();
+        if (lives <= 0) {
+          gameOver = true;
+          try { if (bridge) bridge.clearState(); } catch (_) {}
+          playSfx('lose');
+          showOverlay('💥', '挑战结束', `本次获得 ${score} 分（最高 ${bestScore} 分）`, '再来一局', () => {
+            level = 1; score = 0; lives = 3; buildLevel(1);
+          });
+        } else {
+          playSfx('invalid');
+          ballStuck = true;
+          saveSnapshot();
+        }
+      }
+
+      // Level cleared
+      if (bricks.length === 0) {
+        levelCleared = true;
+        score += 100 * level;
+        updateHud();
+        try {
+          if (bridge) {
+            bridge.incrementWins();
+            bridge.advanceStage(level + 1);
+            bridge.clearState();
+          }
+        } catch (_) {}
+        playSfx('win');
+        showOverlay('🏆', `第 ${level} 关通关！`, `奖励 +${100 * level} 分，当前总分 ${score} 分`, `进入第 ${level + 1} 关`, () => {
+          level++;
+          lives = Math.min(4, lives + 1);
+          buildLevel(level);
+        });
+      }
+    }
+
+    // Powerups
+    for (let i = powerups.length - 1; i >= 0; i--) {
+      const p = powerups[i];
+      p.y += p.vy;
+      if (Math.abs(p.y - paddle.y) < 18 && Math.abs(p.x - paddle.x) < paddle.w / 2 + 14) {
+        if (p.kind === 'wide') { wideTimer = 540; paddle.w = paddle.baseW * 1.45; }
+        else if (p.kind === 'life') { lives = Math.min(5, lives + 1); }
+        else { score += 60; }
+        updateHud();
+        playSfx('complete');
+        spawnParticles(p.x, p.y, '#facc15', 14);
+        powerups.splice(i, 1);
+      } else if (p.y > H + 20) {
+        powerups.splice(i, 1);
+      }
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx; pt.y += pt.vy; pt.life -= 0.032;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Bricks
+    for (const b of bricks) {
+      const bx = b.rx * W, by = b.ry * H, bw = b.rw * W, bh = b.rh * H;
+      ctx.save();
+      ctx.fillStyle = b.color;
+      ctx.globalAlpha = b.hp === 1 ? 0.92 : 1;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 6);
+      ctx.fill();
+      // Top glossy highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.beginPath();
+      ctx.roundRect(bx + 3, by + 2, bw - 6, bh * 0.35, 3);
+      ctx.fill();
+      if (b.hp > 1) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx + 1.5, by + 1.5, bw - 3, bh - 3);
+      }
+      ctx.restore();
+    }
+
+    // Powerups
+    for (const p of powerups) {
+      ctx.save();
+      ctx.fillStyle = p.kind === 'wide' ? '#38bdf8' : (p.kind === 'life' ? '#f43f5e' : '#facc15');
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#090d1f';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.kind === 'wide' ? '↔' : (p.kind === 'life' ? '♥' : '+'), p.x, p.y + 0.5);
+      ctx.restore();
+    }
+
+    // Paddle
+    const grad = ctx.createLinearGradient(paddle.x - paddle.w / 2, 0, paddle.x + paddle.w / 2, 0);
+    grad.addColorStop(0, '#38bdf8');
+    grad.addColorStop(1, '#818cf8');
+    ctx.save();
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(paddle.x - paddle.w / 2, paddle.y - paddle.h / 2, paddle.w, paddle.h, 8);
+    ctx.fill();
+    ctx.restore();
+
+    // Ball
+    ctx.save();
+    ctx.shadowColor = '#f97316';
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Particles
+    for (const pt of particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.life);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r * pt.life, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (ballStuck && !gameOver && !levelCleared) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(248,250,252,0.85)';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('👆 点击屏幕或「发球」按钮发射弹球', W / 2, paddle.y - 42);
+      ctx.restore();
+    }
+  }
+
+  function syncSizeIfNeeded() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const nw = Math.floor(rect.width), nh = Math.floor(rect.height);
+    if (nw > 40 && nh > 40 && (nw !== W || nh !== H)) {
+      resize();
+    }
+  }
+
+  function loop() {
+    syncSizeIfNeeded();
+    step();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // Touch + Pointer drag on canvas (works across all Android WebView versions)
+  let dragging = false;
+  function movePaddleToClientX(clientX) {
+    const rect = canvas.getBoundingClientRect();
+    paddle.x = Math.max(paddle.w / 2, Math.min(W - paddle.w / 2, clientX - rect.left));
+  }
+  canvas.addEventListener('touchstart', e => {
+    if (e.touches && e.touches[0]) {
+      e.preventDefault();
+      dragging = true;
+      movePaddleToClientX(e.touches[0].clientX);
+      if (ballStuck) launchBall();
+    }
+  }, { passive: false });
+  canvas.addEventListener('touchmove', e => {
+    if (e.touches && e.touches[0]) {
+      e.preventDefault();
+      movePaddleToClientX(e.touches[0].clientX);
+    }
+  }, { passive: false });
+  canvas.addEventListener('touchend', () => { dragging = false; });
+  canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') return;
+    dragging = true;
+    movePaddleToClientX(e.clientX);
+    if (ballStuck) launchBall();
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
+    if (dragging) movePaddleToClientX(e.clientX);
+  });
+  window.addEventListener('pointerup', () => { dragging = false; });
+
+  // Senior-friendly buttons
+  function bindHold(el, setter) {
+    el.addEventListener('touchstart', e => { e.preventDefault(); setter(true); }, { passive: false });
+    el.addEventListener('touchend', e => { e.preventDefault(); setter(false); }, { passive: false });
+    el.addEventListener('touchcancel', () => setter(false));
+    el.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; e.preventDefault(); setter(true); });
+    el.addEventListener('pointerup', () => setter(false));
+    el.addEventListener('pointercancel', () => setter(false));
+    el.addEventListener('pointerleave', () => setter(false));
+  }
+  bindHold(document.getElementById('btnLeft'), v => { moveLeft = v; });
+  bindHold(document.getElementById('btnRight'), v => { moveRight = v; });
+  const launchBtn = document.getElementById('btnLaunch');
+  launchBtn.addEventListener('touchstart', e => { e.preventDefault(); launchBall(); }, { passive: false });
+  launchBtn.addEventListener('click', launchBall);
+
+  // GameBox Host Lifecycle Hooks
+  window.onGameBoxRestart = () => {
+    level = 1; score = 0; lives = 3;
+    buildLevel(1);
+  };
+  window.onGameBoxResume = (payloadStr) => {
+    try {
+      const data = JSON.parse(payloadStr);
+      if (data && Array.isArray(data.bricks) && data.bricks.length > 0) {
+        level = data.level || 1;
+        score = data.score || 0;
+        lives = data.lives || 3;
+        bricks = data.bricks;
+        ballStuck = true;
+        gameOver = false;
+        levelCleared = false;
+        overlay.classList.add('hidden');
+        updateHud();
+      }
+    } catch (_) {}
+  };
+  window.onGameBoxNewGame = () => {
+    level = 1; score = 0; lives = 3;
+    buildLevel(1);
+  };
+  window.onGameBoxConfigChanged = (cfg) => {
+    if (cfg && cfg.controlSize) applyControlSize(cfg.controlSize);
+  };
+
+  window.addEventListener('resize', resize);
+  readHostConfig();
+  resize();
+  buildLevel(1);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

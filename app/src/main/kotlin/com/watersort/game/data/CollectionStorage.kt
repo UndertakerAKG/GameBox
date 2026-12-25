@@ -70,6 +70,10 @@ class CollectionStorage(context: Context) {
         get() = prefs.getInt(KEY_LAST_VERSION_CODE, 0)
         set(value) = prefs.edit().putInt(KEY_LAST_VERSION_CODE, value).apply()
 
+    var otaMirrorPrefix: String
+        get() = prefs.getString(KEY_OTA_MIRROR_PREFIX, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_OTA_MIRROR_PREFIX, value.trim()).apply()
+
     // ---- Tutorial & Scores ----
 
     fun isTutorialDone(gameId: String): Boolean = prefs.getBoolean("tut_$gameId", false)
@@ -203,5 +207,6 @@ class CollectionStorage(context: Context) {
         private const val KEY_CONTROL_SIZE_TIER = "pref_control_size_tier"
         private const val KEY_RESUME_POLICY = "pref_resume_policy"
         private const val KEY_LAST_VERSION_CODE = "meta_last_version_code"
+        private const val KEY_OTA_MIRROR_PREFIX = "pref_ota_mirror_prefix"
     }
 }

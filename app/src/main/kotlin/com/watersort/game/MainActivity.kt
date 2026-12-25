@@ -77,6 +77,7 @@ private fun OfflineMiniGameCollectionApp(
 
     var controlSizeTier by remember { mutableStateOf(collectionStorage.controlSizeTier) }
     var resumePolicy by remember { mutableStateOf(collectionStorage.resumePolicy) }
+    var otaMirrorPrefix by remember { mutableStateOf(collectionStorage.otaMirrorPrefix) }
     var importedGames by remember { mutableStateOf(packageManager.listImportedGames()) }
 
     val waterSortState by waterSortViewModel.uiState.collectAsStateWithLifecycle()
@@ -261,7 +262,9 @@ private fun OfflineMiniGameCollectionApp(
                         waterSortTutorialDone = waterSortState.tutorialCompletedOnce,
                         waterSortHasSnapshot = waterSortViewModel.hasSavedSnapshot(),
                         collectionStorage = collectionStorage,
+                        packageManager = packageManager,
                         importedGames = importedGames,
+                        otaMirrorPrefix = otaMirrorPrefix,
                         themeStyle = waterSortState.themeStyle,
                         controlSizeTier = controlSizeTier,
                         resumePolicy = resumePolicy,
@@ -278,6 +281,10 @@ private fun OfflineMiniGameCollectionApp(
                         },
                         onToggleSound = { waterSortViewModel.toggleSound(it) },
                         onToggleHaptics = { waterSortViewModel.toggleHaptics(it) },
+                        onMirrorPrefixChange = { prefix ->
+                            otaMirrorPrefix = prefix
+                            collectionStorage.otaMirrorPrefix = prefix
+                        },
                         onImportFromUri = { uri ->
                             val result = packageManager.importFromUri(context, uri)
                             importedGames = packageManager.listImportedGames()
@@ -291,6 +298,9 @@ private fun OfflineMiniGameCollectionApp(
                             )
                             importedGames = packageManager.listImportedGames()
                             result
+                        },
+                        onRefreshImportedGames = {
+                            importedGames = packageManager.listImportedGames()
                         },
                         onDeleteImportedGame = { id ->
                             packageManager.deleteGame(id)

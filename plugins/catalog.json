@@ -1,0 +1,51 @@
+{
+  "catalogVersion": 1,
+  "updatedAt": "2026-12-25",
+  "plugins": [
+    {
+      "id": "space_shooter_native",
+      "title": "星际战机",
+      "subtitle": "纯原生 Kotlin/Compose 插件 · 星空弹幕 Boss 战",
+      "version": "1.0.0",
+      "iconEmoji": "🚀",
+      "category": "arcade",
+      "runtimeType": "native_dex",
+      "sizeBytes": 53090,
+      "changelog": "首个纯原生 Kotlin/Compose 热加载插件：60fps 星空空战、三发散射/电磁脉冲道具、每 3 波 Boss、适老化大按键与残局续玩。",
+      "repoPath": "plugins/packages/SpaceShooter-v1.0.0.gbplugin",
+      "fileName": "SpaceShooter-v1.0.0.gbplugin",
+      "accentStart": "#6366F1",
+      "accentEnd": "#EC4899"
+    },
+    {
+      "id": "neon_breakout",
+      "title": "霓虹打砖块",
+      "subtitle": "弹球击碎 · 渐进关卡 · 粒子特效",
+      "version": "1.0.1",
+      "iconEmoji": "🏓",
+      "category": "arcade",
+      "runtimeType": "html5",
+      "sizeBytes": 21275,
+      "changelog": "支持手指拖动与适老化大按键、加宽/生命/加分道具与残局续玩。",
+      "repoPath": "plugins/packages/NeonBreakout-v1.0.1.html",
+      "fileName": "NeonBreakout-v1.0.1.html",
+      "accentStart": "#F97316",
+      "accentEnd": "#EC4899"
+    },
+    {
+      "id": "flappy_sky",
+      "title": "飞扬小鸟",
+      "subtitle": "点击振翅 · 穿越云柱 · 挑战高分",
+      "version": "1.0.1",
+      "iconEmoji": "🐦",
+      "category": "arcade",
+      "runtimeType": "html5",
+      "sizeBytes": 4155,
+      "changelog": "经典街机点击振翅玩法，支持适老化大按键与最高分同步。",
+      "repoPath": "plugins/packages/FlappySky-v1.0.1.zip",
+      "fileName": "FlappySky-v1.0.1.zip",
+      "accentStart": "#38BDF8",
+      "accentEnd": "#22C55E"
+    }
+  ]
+}
