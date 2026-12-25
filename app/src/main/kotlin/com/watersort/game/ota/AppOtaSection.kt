@@ -109,7 +109,7 @@ fun AppOtaUpdateSection(
                     color = palette.textPrimary
                 )
                 Text(
-                    text = "当前版本：v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · 国内免梯子自动优选线路",
+                    text = "当前版本：v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · GitCode 国内直连主线路",
                     fontSize = 12.sp,
                     color = palette.textSecondary
                 )
@@ -151,7 +151,7 @@ fun AppOtaUpdateSection(
                 )
             } else {
                 Text(
-                    text = "🔄 检查应用更新（国内免梯子直连）",
+                    text = "🔄 检查应用更新（GitCode 国内直连）",
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (palette.isDark) Color(0xFF0A1228) else Color.White
@@ -302,7 +302,7 @@ fun AppOtaUpdateSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (mirrorPrefix.isBlank()) "🌐 加速线路（当前：自动多节点免梯子优选）" else "🌐 已优先使用自定义镜像",
+                text = if (mirrorPrefix.isBlank()) "🌐 更新线路（优先 GitCode 国内直连，CDN/GitHub 兜底）" else "🌐 已优先使用自定义镜像",
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = palette.textSecondary

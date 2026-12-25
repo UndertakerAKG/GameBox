@@ -89,29 +89,32 @@ class OtaUpdateManagerTest {
     }
 
     @Test
-    fun `static ota latest json parses cleanly and prioritizes zero-vpn cdn and mirrors`() {
+    fun `static ota latest json parses cleanly and prioritizes gitcode domestic direct source`() {
         val manifestFile = File("ota/latest.json").takeIf { it.exists() }
             ?: File("../ota/latest.json")
         assertTrue("Expected ota/latest.json to exist", manifestFile.exists())
 
         val rel = OtaUpdateManager.parseStaticOtaManifestJson(
             manifestFile.readText(StandardCharsets.UTF_8),
-            sourceLabel = "Gcore CDN"
+            sourceLabel = "GitCode 国内直连"
         )
         assertNotNull(rel)
-        assertEquals("v2.5.1", rel!!.tagName)
-        assertTrue(rel.apkDownloadUrl.endsWith(".apk"))
+        assertEquals("v2.6.0", rel!!.tagName)
+        assertTrue(rel.apkDownloadUrl.startsWith("https://gitcode.com/"))
+        assertTrue(rel.fallbackApkUrl.startsWith("https://github.com/"))
         assertTrue(rel.extraMirrorPrefixes.isNotEmpty())
 
         val repoUrls = OtaUpdateManager.buildRepoFileUrls("ota/latest.json")
-        assertTrue(repoUrls.first().first.contains("jsdelivr.net"))
+        assertTrue(repoUrls.first().first.startsWith("https://api.gitcode.com/"))
         assertTrue(repoUrls.last().first.contains("raw.githubusercontent.com"))
 
         val apkUrls = OtaUpdateManager.buildApkDownloadUrls(
             rawDownloadUrl = rel.apkDownloadUrl,
+            fallbackApkUrl = rel.fallbackApkUrl,
             extraMirrorPrefixes = rel.extraMirrorPrefixes
         )
-        assertTrue(apkUrls.first().first.startsWith("https://gh-proxy.com/"))
+        assertTrue(apkUrls.first().first.startsWith("https://gitcode.com/"))
+        assertTrue(apkUrls.any { it.first.startsWith("https://gh-proxy.com/") })
         assertTrue(apkUrls.last().first.startsWith("https://github.com/"))
     }
 }

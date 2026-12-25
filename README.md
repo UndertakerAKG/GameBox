@@ -33,9 +33,10 @@
 - **🔓 自由选关不丢最新进度**：关卡制游戏可任意选择任意关卡重玩或跳关，独立保留「最新进度」并支持一键返回。
 - **🎓 零门槛入门**：每款游戏均附带图文规则说明（`?`）与首次自动触发的手把手互动教程关。
 - **⚡ 原生 Kotlin / Jetpack Compose 插件热导入（v2.4.0 新增）**：无需重新安装 App，直接导入编译好的 `.gbplugin` / `.zip` 原生插件包（`plugin.json` + `classes.dex`），宿主通过 `InMemoryDexClassLoader`（Android 14+ 安全合规）动态加载并原生渲染 Jetpack Compose UI，零 WebView 开销，同 ID 覆盖升级不丢进度！同时向下兼容纯离线 `.html` / `.zip` 小游戏包。
-- **☁️ 双轨 OTA 在线更新（v2.5.0 新增）**：
-  - **在线游戏插件库 OTA**：在「➕ 导入 → ☁️ 在线游戏库」一键拉取 [plugins/catalog.json](plugins/catalog.json)（自动支持 jsDelivr CDN / GitHub Raw / 自定义镜像），1 秒热下载或热升级原生 `.gbplugin` 游戏插件，免重装 App！
-  - **应用本体一键 OTA**：在「⚙ 全局设置」点击「🔄 检查应用更新」，直连 GitHub Releases 检查新版 APK、显示更新日志与下载进度，通过 `FileProvider` 一键唤起系统覆盖安装器且保留全部进度。所有游戏游玩过程依然 100% 纯离线。
+- **☁️ 国内免梯子双轨 OTA 在线更新（v2.6.0 升级）**：
+  - **第一优先主线路：GitCode 国内直连（`zeroone01/GameBox`）**，全链路免梯子、免登录高速直连拉取，同时保留多节点 jsDelivr CDN 与 GitHub 作为自动容灾备用线路！
+  - **在线游戏插件库 OTA**：在「➕ 导入 → ☁️ 在线游戏库」一键拉取 [plugins/catalog.json](plugins/catalog.json)，1 秒热下载或热升级原生 `.gbplugin` 游戏插件，免重装 App！
+  - **应用本体一键 OTA**：在「⚙ 全局设置」点击「🔄 检查应用更新」，直连检查 [ota/latest.json](ota/latest.json) 与最新 Release、显示下载进度并自动校验 APK 完整性，通过 `FileProvider` 一键唤起系统覆盖安装器且保留全部进度。所有游戏游玩过程依然 100% 纯离线。
 
 ---
 

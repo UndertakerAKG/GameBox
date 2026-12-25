@@ -55,10 +55,11 @@ data class AppReleaseInfo(
     val releaseNotes: String,
     val apkName: String,
     val apkDownloadUrl: String,
+    val fallbackApkUrl: String = "",
     val apkSizeBytes: Long,
     val htmlUrl: String,
     val extraMirrorPrefixes: List<String> = emptyList(),
-    val sourceLabel: String = "CDN"
+    val sourceLabel: String = "GitCode 国内直连"
 )
 
 sealed class AppUpdateCheckResult {
@@ -120,9 +121,14 @@ object OtaUpdateManager {
     const val REPO_NAME = "GameBox"
     const val DEFAULT_BRANCH = "main"
 
+    const val GITCODE_OWNER = "zeroone01"
+    const val GITCODE_REPO = "GameBox"
+
     const val REPO_OTA_MANIFEST_PATH = "ota/latest.json"
     const val REPO_PLUGIN_CATALOG_PATH = "plugins/catalog.json"
 
+    const val GITCODE_LATEST_RELEASE_API =
+        "https://api.gitcode.com/api/v5/repos/$GITCODE_OWNER/$GITCODE_REPO/releases/latest"
     const val GITHUB_LATEST_RELEASE_API =
         "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases/latest"
 
@@ -159,14 +165,23 @@ object OtaUpdateManager {
         return normalized + rawUrl
     }
 
+    fun gitCodeRawUrlForRepoPath(repoPath: String): String {
+        val clean = repoPath.trimStart('/')
+        return "https://api.gitcode.com/api/v5/repos/$GITCODE_OWNER/$GITCODE_REPO/raw/$clean?ref=$DEFAULT_BRANCH"
+    }
+
     fun githubRawUrlForRepoPath(repoPath: String): String {
         val clean = repoPath.trimStart('/')
         return "https://raw.githubusercontent.com/$REPO_OWNER/$REPO_NAME/$DEFAULT_BRANCH/$clean"
     }
 
     /**
-     * Builds an ordered list of `(url, displayLabel)` candidates for any file inside this repo,
-     * prioritizing fast zero-VPN CDN & China mirror endpoints.
+     * Builds an ordered list of `(url, displayLabel)` candidates for any file inside this repo:
+     * 1. Optional user custom mirror
+     * 2. **GitCode Domestic Direct (`api.gitcode.com`)** — #1 Zero-VPN China primary!
+     * 3. Multi-edge jsDelivr CDNs (Gcore / jsDelivr / Fastly)
+     * 4. Built-in China GitHub acceleration mirrors
+     * 5. GitHub Raw direct fallback
      */
     fun buildRepoFileUrls(repoPath: String, customMirrorPrefix: String = ""): List<Pair<String, String>> {
         val clean = repoPath.trimStart('/')
@@ -175,6 +190,7 @@ object OtaUpdateManager {
         if (customMirrorPrefix.isNotBlank()) {
             list.add(applyMirror(rawUrl, customMirrorPrefix) to "自定义加速镜像")
         }
+        list.add(gitCodeRawUrlForRepoPath(clean) to "GitCode 国内直连")
         for ((host, label) in JSDELIVR_HOSTS) {
             list.add("$host/gh/$REPO_OWNER/$REPO_NAME@$DEFAULT_BRANCH/$clean" to label)
         }
@@ -186,27 +202,42 @@ object OtaUpdateManager {
     }
 
     /**
-     * Builds an ordered list of `(url, displayLabel)` candidates for downloading a GitHub Release APK,
-     * prioritizing China acceleration mirrors so downloads succeed smoothly without a VPN.
+     * Builds an ordered list of `(url, displayLabel)` candidates for downloading the Release APK:
+     * Prioritizes **GitCode Domestic Direct** first (zero VPN, zero login), then falls back to
+     * GitHub acceleration mirrors and GitHub direct!
      */
     fun buildApkDownloadUrls(
         rawDownloadUrl: String,
+        fallbackApkUrl: String = "",
         customMirrorPrefix: String = "",
         extraMirrorPrefixes: List<String> = emptyList()
     ): List<Pair<String, String>> {
         val list = mutableListOf<Pair<String, String>>()
-        if (customMirrorPrefix.isNotBlank()) {
-            list.add(applyMirror(rawDownloadUrl, customMirrorPrefix) to "自定义加速镜像")
+        val primaryIsGitCode = rawDownloadUrl.startsWith("https://gitcode.com/") ||
+            rawDownloadUrl.startsWith("https://api.gitcode.com/")
+        if (primaryIsGitCode) {
+            list.add(rawDownloadUrl to "GitCode 国内直连")
         }
-        for (extra in extraMirrorPrefixes) {
-            if (extra.isNotBlank()) {
-                list.add(applyMirror(rawDownloadUrl, extra) to "云端推荐加速镜像")
+
+        val githubUrl = when {
+            !primaryIsGitCode -> rawDownloadUrl
+            fallbackApkUrl.isNotBlank() -> fallbackApkUrl
+            else -> ""
+        }
+        if (githubUrl.isNotBlank()) {
+            if (customMirrorPrefix.isNotBlank()) {
+                list.add(applyMirror(githubUrl, customMirrorPrefix) to "自定义加速镜像")
             }
+            for (extra in extraMirrorPrefixes) {
+                if (extra.isNotBlank()) {
+                    list.add(applyMirror(githubUrl, extra) to "云端推荐加速镜像")
+                }
+            }
+            for ((mirror, label) in BUILTIN_GITHUB_MIRRORS) {
+                list.add(applyMirror(githubUrl, mirror) to label)
+            }
+            list.add(githubUrl to "GitHub 直连")
         }
-        for ((mirror, label) in BUILTIN_GITHUB_MIRRORS) {
-            list.add(applyMirror(rawDownloadUrl, mirror) to label)
-        }
-        list.add(rawDownloadUrl to "GitHub 直连")
         return list.distinctBy { it.first }
     }
 
@@ -235,9 +266,10 @@ object OtaUpdateManager {
         val apkName = obj["apkName"]?.toString()?.trim()?.takeIf { it.isNotEmpty() }
             ?: "GameBox-$tagName.apk"
         val apkUrl = obj["apkDownloadUrl"]?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val fallbackUrl = obj["fallbackApkUrl"]?.toString()?.trim().orEmpty()
         val apkSize = (obj["apkSizeBytes"] as? Number)?.toLong() ?: 0L
         val htmlUrl = obj["htmlUrl"]?.toString()?.trim()?.takeIf { it.isNotEmpty() }
-            ?: "https://github.com/$REPO_OWNER/$REPO_NAME/releases/tag/$tagName"
+            ?: "https://gitcode.com/$GITCODE_OWNER/$GITCODE_REPO/releases/tag/$tagName"
         val mirrors = (obj["apkMirrors"] as? List<*>)
             ?.mapNotNull { it?.toString()?.trim()?.takeIf { s -> s.isNotEmpty() } }
             ?: emptyList()
@@ -248,6 +280,7 @@ object OtaUpdateManager {
             releaseNotes = notes,
             apkName = apkName,
             apkDownloadUrl = apkUrl,
+            fallbackApkUrl = fallbackUrl,
             apkSizeBytes = apkSize,
             htmlUrl = htmlUrl,
             extraMirrorPrefixes = mirrors,
@@ -362,8 +395,9 @@ object OtaUpdateManager {
             }
         }
 
-        // Phase 2: Fallback to GitHub Releases API
+        // Phase 2: Fallback to GitCode Releases API -> GitHub Releases API
         val apiCandidates = buildList {
+            add(GITCODE_LATEST_RELEASE_API to "GitCode Release API")
             if (mirrorPrefix.isNotBlank()) add(applyMirror(GITHUB_LATEST_RELEASE_API, mirrorPrefix) to "自定义镜像 API")
             add(GITHUB_LATEST_RELEASE_API to "GitHub API")
         }.distinctBy { it.first }
@@ -402,6 +436,7 @@ object OtaUpdateManager {
 
         val urls = buildApkDownloadUrls(
             rawDownloadUrl = release.apkDownloadUrl,
+            fallbackApkUrl = release.fallbackApkUrl,
             customMirrorPrefix = mirrorPrefix,
             extraMirrorPrefixes = release.extraMirrorPrefixes
         )
