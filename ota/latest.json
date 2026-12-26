@@ -1,13 +1,13 @@
 {
-  "tagName": "v3.0.0",
-  "versionCode": 15,
-  "title": "v3.0.0 · 13 款游戏专属独立主题 UI + 超大画幅沉浸布局重塑",
-  "releaseNotes": "1. 🎨 一游一主题独立 UI 风格：彻底告别千篇一律的通用界面！13 款内置游戏各自拥有专属配色体系、定制背景纹理与顶栏造型——彩虹倒水瓶气泡实验室、2048 暖棕几何瓷砖、数独极简方格纸、扫雷战术雷达掩体、华容道朱红木纹花窗、大西瓜阳光果园、俄罗斯方块赛博霓虹网格、连连看樱粉花瓣、五子棋禅意山水木纹、贪吃蛇复古点阵屏、记忆翻牌星光丝绒牌桌、宝石消消乐水晶棱镜、星界守望深翡翠金星阵！\n2. 📐 游戏本体画幅大幅放大（+25%～45%）：顶栏重构为超紧凑单行状态条，游戏内左右边距极限压缩至 5dp（手机）/ 14dp（12.1 寸平板），横屏棋盘权重飙升至 1.85:1，星界守望与导入游戏全屏无边框直铺，让棋盘与战场真正占满屏幕主角位！\n3. 📦 正式签名 Release 包（GameBox-3.0.0.apk），支持从 v2.7.0+ 免梯子一键 OTA 无缝覆盖升级。",
-  "apkName": "GameBox-3.0.0.apk",
-  "apkDownloadUrl": "https://gitcode.com/zeroone01/GameBox/releases/download/v3.0.0/GameBox-3.0.0.apk",
-  "fallbackApkUrl": "https://github.com/UndertakerAKG/GameBox/releases/download/v3.0.0/GameBox-3.0.0.apk",
-  "apkSizeBytes": 14855371,
-  "htmlUrl": "https://gitcode.com/zeroone01/GameBox/releases/tag/v3.0.0",
+  "tagName": "v3.1.0",
+  "versionCode": 16,
+  "title": "v3.1.0 · 原生移植经典 4399《宠物连连看 2.5》（全原版素材+9关+自动存档）",
+  "releaseNotes": "1. 🐾 原生移植 4399 经典《宠物连连看 2.5》：100% Kotlin + Jetpack Compose 原生重构，直接提取原版 Flash 全部 45 张无损宠物图块与 3 组原声点击/消除/通关音效，零 WebView、低延迟秒开！\n2. 🧭 100% 还原原版 9 关规则：10×14 经典棋盘（70 对宠物），200 秒倒计时 + 消除回血 +3 秒，第 1~2 关静止（30/35 种），第 3 关上下分离，第 4 关左右分离，第 5~8 关左/下/上/右移，第 9 关向心聚拢！\n3. 💾 完整残局存档与双端屏幕适配：支持自动存档/续玩、暂停防偷看、自由选关（不丢进度）、提示与死局重排；OPPO Pad Air 6（7:5）1:1 贴合 14×10 原版棋盘，OPPO Find X8 Ultra 竖屏自动切换 10×14 大格布局且支持一键切换原版比例。\n4. 📦 正式签名 Release 包（GameBox-3.1.0.apk），支持免梯子一键国内 OTA 无缝覆盖升级。",
+  "apkName": "GameBox-3.1.0.apk",
+  "apkDownloadUrl": "https://gitcode.com/zeroone01/GameBox/releases/download/v3.1.0/GameBox-3.1.0.apk",
+  "fallbackApkUrl": "https://github.com/UndertakerAKG/GameBox/releases/download/v3.1.0/GameBox-3.1.0.apk",
+  "apkSizeBytes": 15034982,
+  "htmlUrl": "https://gitcode.com/zeroone01/GameBox/releases/tag/v3.1.0",
   "apkMirrors": [
     "https://gh-proxy.com/",
     "https://ghproxy.net/"

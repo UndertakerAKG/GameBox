@@ -107,8 +107,8 @@ class OtaUpdateManagerTest {
             sourceLabel = "GitCode 国内直连"
         )
         assertNotNull(rel)
-        assertEquals("v3.0.0", rel!!.tagName)
-        assertEquals("GameBox-3.0.0.apk", rel.apkName)
+        assertEquals("v3.1.0", rel!!.tagName)
+        assertEquals("GameBox-3.1.0.apk", rel.apkName)
         assertTrue(rel.apkDownloadUrl.startsWith("https://gitcode.com/"))
         assertTrue(rel.fallbackApkUrl.startsWith("https://github.com/"))
         assertTrue(rel.extraMirrorPrefixes.isNotEmpty())
@@ -170,11 +170,11 @@ class OtaUpdateManagerTest {
         assertEquals(3, padPort.hubGridColumns)
         assertTrue(padPort.maxControlsWidth != Dp.Unspecified && padPort.maxControlsWidth <= 560.dp)
 
-        // All 13 built-in games must have distinct bespoke visual themes!
+        // All 14 built-in games must have distinct bespoke visual themes!
         val darkPalette = paletteFor(AppThemeStyle.STARRY_NIGHT)
         val patterns = MiniGameCatalog.allGames.map {
             GameVisualThemeCatalog.styleFor(it, darkPalette).pattern
         }.toSet()
-        assertEquals("Every built-in game should have its own distinct visual pattern", 13, patterns.size)
+        assertEquals("Every built-in game should have its own distinct visual pattern", 14, patterns.size)
     }
 }

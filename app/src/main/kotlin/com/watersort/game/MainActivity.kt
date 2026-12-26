@@ -31,6 +31,7 @@ import com.watersort.game.games.linklink.LinkLinkGameScreen
 import com.watersort.game.games.match3.Match3GameScreen
 import com.watersort.game.games.memory.MemoryGameScreen
 import com.watersort.game.games.minesweeper.MinesweeperGameScreen
+import com.watersort.game.games.petlink.PetLink25GameScreen
 import com.watersort.game.games.snake.SnakeGameScreen
 import com.watersort.game.games.starwatch.StarwatchGameScreen
 import com.watersort.game.games.sudoku.SudokuGameScreen
@@ -260,6 +261,17 @@ private fun OfflineMiniGameCollectionApp(
                 storage = collectionStorage,
                 audio = sharedAudio,
                 controlSizeTier = controlSizeTier,
+                onBackToHub = backToHub
+            )
+
+            MiniGameCatalog.ID_PET_LINK -> PetLink25GameScreen(
+                palette = palette,
+                storage = collectionStorage,
+                audio = sharedAudio,
+                controlSizeTier = controlSizeTier,
+                resumePolicy = resumePolicy,
+                onChangeResumePolicy = { p -> resumePolicy = p; collectionStorage.resumePolicy = p },
+                startInTutorial = launchWithTutorial,
                 onBackToHub = backToHub
             )
 

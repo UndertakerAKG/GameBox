@@ -47,6 +47,7 @@ object MiniGameCatalog {
     const val ID_MEMORY = "memory"
     const val ID_MATCH3 = "match3"
     const val ID_STARWATCH = "starwatch"
+    const val ID_PET_LINK = "pet_link"
 
     val waterSortGame = MiniGameDescriptor(
         id = ID_WATER_SORT,
@@ -262,8 +263,29 @@ object MiniGameCatalog {
         )
     )
 
+    val petLink25Game = MiniGameDescriptor(
+        id = ID_PET_LINK,
+        title = "宠物连连看 2.5",
+        subtitle = "经典4399原生移植 · 9关原版素材",
+        category = GameCategory.PUZZLE,
+        iconEmoji = "🐾",
+        accentStart = Color(0xFF4ADE80),
+        accentEnd = Color(0xFF16A34A),
+        rules = listOf(
+            GameRuleStep("🐾", "100% 原版宠物与音效", "完整移植 4399 经典宠物连连看 2.5 全部 45 种原版卡通宠物图块与原声点击、消除、通关音效！"),
+            GameRuleStep("⚡", "10×14 棋盘两折连消", "每局 140 只宠物（70 对），选中两只相同宠物且连线拐弯不超过 2 次即可消除，+10 分并恢复 +3 秒时间！"),
+            GameRuleStep("🧭", "经典 9 关移位规则", "第 1~2 关静止（30/35 种），第 3 关上下分离，第 4 关左右分离，第 5~8 关左/下/上/右移，第 9 关向心聚拢！"),
+            GameRuleStep("💾", "随时暂停与自动存档", "每步自动保存残局进度（关卡、剩余宠物、时间、生命与得分），支持自由选关与随时续玩。")
+        ),
+        tips = listOf(
+            "初始 6 次生命/重排机会，过第 2~4 关 +1 次，过第 5~9 关 +2 次；提示和死局重排都会消耗 1 次生命。",
+            "手机竖屏会自动优化为 10×14 大格布局方便单手点按，也可一键切换回原版 14×10 比例！"
+        )
+    )
+
     val allGames: List<MiniGameDescriptor> = listOf(
         waterSortGame,
+        petLink25Game,
         game2048,
         sudokuGame,
         minesweeperGame,

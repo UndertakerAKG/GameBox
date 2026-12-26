@@ -33,6 +33,7 @@ enum class GameBackdropPattern {
     VELVET_STARS,   // Memory — royal amethyst diamond stars
     CRYSTAL_RAYS,   // Match-3 — prismatic crystal light beams
     ASTRAL_BASTION, // Starwatch — deep emerald-gold starlight
+    PET_PAWS,       // Pet Link 2.5 — classic retro dark-arcade lime paw & stage frame
     PLUGIN_GLOW     // Imported / Native Plugins — accent-derived radial glow
 }
 
@@ -246,6 +247,15 @@ object GameVisualThemeCatalog {
                 patternColor = Color(0x1AEFCE83)
             )
 
+            MiniGameCatalog.ID_PET_LINK -> GameVisualStyle(
+                bgTop = Color(0xFF060B12), bgMid = Color(0xFF0B1420), bgBottom = Color(0xFF04070C),
+                headerBg = Color(0x3614532D), headerBorder = Color(0x884ADE80),
+                accent = Color(0xFF4ADE80), accentSoft = Color(0x2E4ADE80),
+                textPrimary = Color(0xFFF0FDF4), textSecondary = Color(0xFF86EFAC),
+                headerCornerRadius = 10.dp, pattern = GameBackdropPattern.PET_PAWS,
+                patternColor = Color(0x184ADE80)
+            )
+
             else -> GameVisualStyle(
                 bgTop = basePalette.backgroundTop, bgMid = basePalette.backgroundMid, bgBottom = basePalette.backgroundBottom,
                 headerBg = game.accentStart.copy(alpha = 0.20f), headerBorder = game.accentStart.copy(alpha = 0.55f),
@@ -436,6 +446,22 @@ fun GameAtmosphereBackdrop(
                         val sx = w * (i * 0.26f)
                         drawLine(col, Offset(sx, 0f), Offset(sx + w * 0.35f, h), strokeWidth = 28f)
                     }
+                }
+
+                GameBackdropPattern.PET_PAWS -> {
+                    val pawSpots = listOf(
+                        0.12f to 0.16f, 0.88f to 0.18f, 0.14f to 0.84f, 0.86f to 0.82f
+                    )
+                    pawSpots.forEach { (fx, fy) ->
+                        val cx = w * fx
+                        val cy = h * fy
+                        drawCircle(col, 22f, Offset(cx, cy + 8f))
+                        drawCircle(col, 9f, Offset(cx - 18f, cy - 12f))
+                        drawCircle(col, 9f, Offset(cx - 6f, cy - 20f))
+                        drawCircle(col, 9f, Offset(cx + 6f, cy - 20f))
+                        drawCircle(col, 9f, Offset(cx + 18f, cy - 12f))
+                    }
+                    drawRect(col.copy(alpha = col.alpha * 0.9f), Offset(12f, 12f), Size(w - 24f, h - 24f), style = Stroke(1.8f))
                 }
 
                 GameBackdropPattern.ASTRAL_BASTION,
