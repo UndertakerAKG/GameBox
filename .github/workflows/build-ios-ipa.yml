@@ -43,7 +43,10 @@ jobs:
       - name: Build KMP Compose Multiplatform iOS Framework (iosArm64 Release)
         run: |
           chmod +x ./gradlew
-          ./gradlew :shared:linkReleaseFrameworkIosArm64 --no-configuration-cache --no-daemon
+          ./gradlew :shared:linkReleaseFrameworkIosArm64 \
+            -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8" \
+            -Pkotlin.native.jvmargs="-Xmx6g" \
+            --no-configuration-cache --no-daemon
 
       - name: Generate iOS AppIcon asset catalog from GameBox launcher icon
         run: |
