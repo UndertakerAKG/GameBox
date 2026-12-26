@@ -4,6 +4,11 @@
 keystore.properties
 *.jks
 *.keystore
+harmonyos/outputs/
+harmonyos/.hvigor/
+harmonyos/oh_modules/
+iosApp/GameBox.xcodeproj/
+iosApp/iosApp/Assets.xcassets/
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
@@ -19,3 +24,8 @@ local.properties
 keystore.properties
 *.jks
 *.keystore
+harmonyos/outputs/
+harmonyos/.hvigor/
+harmonyos/oh_modules/
+iosApp/GameBox.xcodeproj/
+iosApp/iosApp/Assets.xcassets/
