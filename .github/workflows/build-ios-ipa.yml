@@ -1,0 +1,110 @@
+name: Build iOS IPA (GameBox)
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Read app version
+        id: ver
+        run: |
+          VER=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          CODE=$(grep -E 'versionCode\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/[^0-9]*([0-9]+).*/\1/')
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "Building GameBox iOS v$VER (build $CODE)"
+
+      - name: Build KMP Compose Multiplatform iOS Framework (iosArm64 Release)
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :shared:linkReleaseFrameworkIosArm64 --no-configuration-cache --no-daemon
+
+      - name: Generate iOS AppIcon asset catalog from GameBox launcher icon
+        run: |
+          ICON_SRC="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+          ICON_DIR="iosApp/iosApp/Assets.xcassets/AppIcon.appiconset"
+          mkdir -p "$ICON_DIR"
+          cat > "iosApp/iosApp/Assets.xcassets/Contents.json" << 'EOF'
+          { "info": { "author": "xcode", "version": 1 } }
+          EOF
+          sips -z 1024 1024 "$ICON_SRC" --out "$ICON_DIR/AppIcon-1024.png"
+          cat > "$ICON_DIR/Contents.json" << 'EOF'
+          {
+            "images": [
+              { "filename": "AppIcon-1024.png", "idiom": "universal", "platform": "ios", "size": "1024x1024" }
+            ],
+            "info": { "author": "xcode", "version": 1 }
+          }
+          EOF
+
+      - name: Install XcodeGen and generate GameBox.xcodeproj
+        run: |
+          brew install xcodegen
+          cd iosApp
+          sed -i '' "s/MARKETING_VERSION: .*/MARKETING_VERSION: \"${{ steps.ver.outputs.version }}\"/" project.yml
+          sed -i '' "s/CURRENT_PROJECT_VERSION: .*/CURRENT_PROJECT_VERSION: \"${{ steps.ver.outputs.code }}\"/" project.yml
+          xcodegen generate
+
+      - name: Build unsigned iOS Release .app & package GameBox-${{ steps.ver.outputs.version }}.ipa
+        run: |
+          cd iosApp
+          xcodebuild \
+            -project GameBox.xcodeproj \
+            -scheme GameBox \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            build
+
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/GameBox.app"
+          test -d "$APP_PATH"
+          mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/GameBox.app
+          cd build/ipa
+          zip -r -9 "../GameBox-${{ steps.ver.outputs.version }}.ipa" Payload
+          ls -lh "../GameBox-${{ steps.ver.outputs.version }}.ipa"
+
+      - name: Upload iOS IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GameBox-${{ steps.ver.outputs.version }}-iOS-IPA
+          path: iosApp/build/GameBox-${{ steps.ver.outputs.version }}.ipa
+          retention-days: 90
+
+      - name: Attach IPA to GitHub Release (if tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          IPA="iosApp/build/GameBox-${{ steps.ver.outputs.version }}.ipa"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$IPA" --clobber
+          fi

@@ -1,0 +1,48 @@
+name: GameBox
+options:
+  bundleIdPrefix: com.watersort
+  deploymentTarget:
+    iOS: "15.0"
+  xcodeVersion: "16.0"
+
+targets:
+  GameBox:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: iosApp
+        excludes:
+          - "**/*.plist"
+      - path: ../app/src/main/assets/games
+        buildPhase: resources
+        type: folder
+    info:
+      path: iosApp/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.watersort.gamebox
+        PRODUCT_NAME: GameBox
+        MARKETING_VERSION: "3.2.0"
+        CURRENT_PROJECT_VERSION: "17"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        FRAMEWORK_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(SRCROOT)/../shared/build/bin/iosArm64/releaseFramework"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "-framework"
+          - "GameBoxShared"
+          - "-framework"
+          - "Metal"
+          - "-framework"
+          - "CoreMotion"
+          - "-framework"
+          - "AVFAudio"
+          - "-framework"
+          - "WebKit"
+          - "-lsqlite3"
+        ENABLE_BITCODE: NO

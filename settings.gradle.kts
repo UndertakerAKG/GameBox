@@ -32,6 +32,7 @@ plugins {
 
 rootProject.name = "Water Sort"
 
+include(":shared")
 include(":app")
 include(":plugin-api")
 include(":plugin-space-shooter")
