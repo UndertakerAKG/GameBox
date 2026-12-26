@@ -178,9 +178,9 @@
       let hasBoss = false;
       for (let g = 0; g < wave.length; g++) {
         const grp = wave[g];
-        if (grp.t === 'boss') hasBoss = true;
+        if (cfg.ENEMIES[grp.t].boss) hasBoss = true;
         for (let k = 0; k < grp.n; k++) {
-          queue.push({ t: (grp.at || 0) + k * grp.gap, type: grp.t, hpScale });
+          queue.push({ t: (grp.at || 0) + k * grp.gap, type: grp.t, hpScale:hpScale*(grp.power||1) });
         }
       }
       queue.sort((a, b) => a.t - b.t);
@@ -243,6 +243,10 @@
         leaked: false,
         hitFlash: 0,
       };
+      e.age=0;
+      e.nextCast=['blink','siphon'].includes(c.trait)?5:4;
+      e.barrier=c.trait==='shield'?hp*.30:0;
+      e.speed*=1+(this.level.n||0)*.0016;
       this.enemies.push(e);
     }
 
@@ -257,7 +261,8 @@
 
     buildTower(plotIndex, key) {
       if (this.state !== 'playing') return { ok: false, reason: 'state' };
-      const def = cfg.TOWERS[key];
+      const base=cfg.TOWERS[key];
+      const def=base&&{...base,levels:base.levels.map(l=>({...l,rate:l.rate*(1+.045*(this.level.chapter||0)),dmg:+(l.dmg*(this.level.power||1)).toFixed(2)}))};
       const plot = this.plots[plotIndex];
       if (!def || !plot) return { ok: false, reason: 'invalid' };
       if (plot.tower) return { ok: false, reason: 'occupied' };
@@ -277,7 +282,7 @@
         recoil: 0,
         flash: 0,
         kills: 0,
-        invested: cost,
+        tune: 0, invested: cost,
       };
       this.towers.push(tower);
       plot.tower = tower;
@@ -303,6 +308,16 @@
       this.spawnBurst(t.x, t.y, '#ffe082', 12, 40, 130, 0.5, 3);
       this.emit('upgrade');
       return { ok: true, tower: t };
+    }
+
+    tuneTower(id) {
+      const t=this.getTower(id);
+      if(!t||t.tune>=3||this.state!=='playing')return false;
+      const cost=30+t.tune*15;
+      if(this.gold<cost)return false;
+      this.gold-=cost;t.invested+=cost;t.tune++;t.flash=.45;
+      t.def.levels.forEach((lv,i)=>lv.dmg=+(cfg.TOWERS[t.key].levels[i].dmg*(this.level.power||1)*(1+t.tune*.08)).toFixed(2));
+      return true;
     }
 
     sellTower(id) {
@@ -368,7 +383,7 @@
         const e = this.enemies[i];
         if (e.dead) continue;
         if (d2(e.x, e.y, x, y) <= R * R) {
-          e.freezeUntil = Math.max(e.freezeUntil, this.time + conf.dur);
+          e.freezeUntil = Math.max(e.freezeUntil, this.time + conf.dur*(e.cfg.trait==="frost"?.3:1));
           this.damage(e, conf.dmg, 'magic', null);
         }
       }
@@ -383,18 +398,24 @@
 
     damage(e, amount, kind, tower) {
       if (!e || e.dead) return;
-      let dmg = amount;
+      let dmg = amount*(tower?1:(this.level.power||1));
       if (kind === 'physical') dmg *= 1 - (e.cfg.armor || 0);
+      dmg=window.Legion.hit(this,e,dmg,kind);
       e.hp -= dmg;
       e.hitFlash = 0.12;
       if (e.hp <= 0) {
         e.hp = 0;
         e.dead = true;
         this.onKill(e, tower);
+        window.Legion.split(this,e);
       }
     }
 
     onKill(e, tower) {
+      if (this.level.training) {
+        this.spawnBurst(e.x,e.y,e.cfg.color,6,20,70,.32,2);
+        return;
+      }
       const r = e.cfg.reward;
       this.gold += r;
       this.stats.goldEarned += r;
@@ -478,6 +499,10 @@
 
       if (this.waveActive) {
         this.waveElapsed += dt;
+        // 训练营只补充少量练习目标，不会因等待玩家操作而结算。
+        if (this.level.training && !this.spawnQueue.length && this.enemies.length < 6) {
+          this.spawnQueue.push({ t: this.waveElapsed + 1.1, type:'slime', hpScale:1 });
+        }
         while (this.spawnQueue.length && this.spawnQueue[0].t <= this.waveElapsed) {
           const item = this.spawnQueue.shift();
           this.spawnEnemy(item.type, item.hpScale);
@@ -490,7 +515,7 @@
       this.updateProjectiles(dt);
       if (this.state !== 'playing') return;
 
-      if (this.waveActive && this.spawnQueue.length === 0 && this.enemies.length === 0) {
+      if (!this.level.training && this.waveActive && this.spawnQueue.length === 0 && this.enemies.length === 0) {
         this.onWaveCleared();
       }
     }
@@ -500,6 +525,8 @@
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
         if (e.dead) continue;
+        if(!e.baseSpeed)e.baseSpeed=e.speed;
+        window.Legion.update(this,e,dt);
         if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
         if (e.slowUntil <= this.time) e.slowFactor = 0;
 
@@ -518,7 +545,8 @@
         e.d += sp * s * dt;
 
         if (e.d >= this.pathLen) {
-          this.leak(e);
+          if (this.level.training) e.dead = true;
+          else this.leak(e);
           if (this.state !== 'playing') break;
           continue;
         }
@@ -629,7 +657,7 @@
         if (e.dead) continue;
         if (d2(e.x, e.y, t.x, t.y) <= r2) {
           e.slowFactor = Math.max(e.slowFactor, lv.slow);
-          e.slowUntil = Math.max(e.slowUntil, this.time + lv.slowDur);
+          e.slowUntil = Math.max(e.slowUntil, this.time + lv.slowDur*(e.cfg.trait==="frost"?.3:1));
           this.damage(e, lv.dmg, 'magic', t);
           if (!e.dead) this.spawnBurst(e.x, e.y, '#b3e5fc', 2, 10, 40, 0.3, 2);
         }
@@ -814,3 +842,4 @@
 
   return { Game };
 });
+

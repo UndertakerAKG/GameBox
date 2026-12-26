@@ -40,7 +40,7 @@ button.guide-slot:hover { border-color:#afbc92 }
 #guideEntry { grid-template-columns:38% auto; background:#0b1e23 }
 .guide-portrait,#guideEmpty {
   position:relative; place-items:center;
-  background:radial-gradient(ellipse,#31756399,#04171eee),url('../assets/enchanted-forest.png') center/cover;
+  background:radial-gradient(ellipse,#31756399,#04171eee),url('../assets/enchanted-forest.jpg') center/cover;
 }
 .guide-portrait { display:grid }
 .guide-notes p { text-wrap:pretty }
@@ -59,7 +59,7 @@ button.guide-slot:hover { border-color:#afbc92 }
 .guide-notes dt { color:#a5bfb5; font-size:12px }
 .guide-notes dd { font: bold 18px Georgia,serif; margin:4px 0 0; color:#ffedbe }
 .guide-notes h4 { color:var(--gold); margin:0 0 4px; font-size:14px; letter-spacing:2px }
-#guideEmpty { min-height:280px; text-align:center; align-content:center; background-image:linear-gradient(#081d22a8,#092025eb),url('../assets/enchanted-forest.png'); background-size:cover }
+#guideEmpty { min-height:280px; text-align:center; align-content:center; background-image:linear-gradient(#081d22a8,#092025eb),url('../assets/enchanted-forest.jpg'); background-size:cover }
 #guideEmpty svg { width:60px; color:#e9ce88; filter:drop-shadow(0 0 15px #ffcf6599); margin-bottom:10px }
 @media(max-width:740px) {
   #guide { padding:18px }

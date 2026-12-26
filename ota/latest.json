@@ -1,13 +1,13 @@
 {
-  "tagName": "v3.2.0",
-  "versionCode": 17,
-  "title": "v3.2.0 · 《宠物连连看 2.5》超级扩关至 50 关 + 15 种花样移位规则！",
-  "releaseNotes": "1. 🐾 《宠物连连看 2.5》关卡大幅扩充至 50 关（内置原生版 + 独立插件版 v1.1.0 同步升级！）：\n   - 第 1~9 关：100% 保留原版 4399 经典 9 关规则（30/35/40 宠，200 秒，静止/上下分/左右分/四向/向心聚拢）。\n   - 第 10~19 关：解锁 42 只原版宠物 + 新增 7 大花样移位（上下聚中、左右聚中、四角扩散、交错横移、交错纵移、左上收拢、右下收拢）！\n   - 第 20~49 关：全 45 只原版隐藏宠物齐登场，14 种花样轮番交替 + 渐进限时提速（170s → 115s）！\n   - 第 50 关：终极殿堂关 👑（全 45 宠 + 向心聚拢 + 110 秒极速决战）！\n2. 💾 50 关自由选关与无缝存档：支持 50 关任意选关不丢进度，完整兼容旧版残局存档与最高分记录。\n3. 📦 正式签名 Release 包（GameBox-3.2.0.apk），同时上架独立原生插件 PetLink25-v1.1.0.gbplugin，支持免梯子一键 OTA 升级或插件商店热更新。",
-  "apkName": "GameBox-3.2.0.apk",
-  "apkDownloadUrl": "https://gitcode.com/zeroone01/GameBox/releases/download/v3.2.0/GameBox-3.2.0.apk",
-  "fallbackApkUrl": "https://github.com/UndertakerAKG/GameBox/releases/download/v3.2.0/GameBox-3.2.0.apk",
-  "apkSizeBytes": 15034982,
-  "htmlUrl": "https://gitcode.com/zeroone01/GameBox/releases/tag/v3.2.0",
+  "tagName": "v3.3.0",
+  "versionCode": 18,
+  "title": "v3.3.0 · 《星界守望》重磅升级「百关音乐版」（100独立地图+50种怪物+12首原声）",
+  "releaseNotes": "1. 🏰 《星界守望》重磅升级「百关音乐版 v2.0.0」（内置版 + 在线插件商店同步更新！）：\n   - 🗺️ 100 张独立关卡地图：每关拥有专属路线、光影与地标组合。\n   - 🎵 12 首原声音乐 + 战场点唱机：10 章主题曲 +《破城战鼓》+《永夜龙吟》，支持自由选曲、单曲循环与「跟随战场」自动切歌！\n   - 📖 50 种怪物分卷图鉴 + 6 件星界遗物：新增护盾、治疗、分裂、闪现、复生等强敌机制。\n   - ⚔️ 战役成长 & 局内强化：每推进一关攻击 +1.8%、每跨一章攻速 +4.5%，局内防御塔支持额外强化 3 次（+8%/次）！\n   - 📱 全新手机横屏战斗布局，原有存档与星级 100% 完整继承。\n2. 📦 正式签名 Release 包（GameBox-3.3.0.apk），同时上架在线插件热更包 Starwatch-v2.0.0.zip，支持免梯子一键 OTA 更新或插件商店热更新。",
+  "apkName": "GameBox-3.3.0.apk",
+  "apkDownloadUrl": "https://gitcode.com/zeroone01/GameBox/releases/download/v3.3.0/GameBox-3.3.0.apk",
+  "fallbackApkUrl": "https://github.com/UndertakerAKG/GameBox/releases/download/v3.3.0/GameBox-3.3.0.apk",
+  "apkSizeBytes": 30671339,
+  "htmlUrl": "https://gitcode.com/zeroone01/GameBox/releases/tag/v3.3.0",
   "apkMirrors": [
     "https://gh-proxy.com/",
     "https://ghproxy.net/"

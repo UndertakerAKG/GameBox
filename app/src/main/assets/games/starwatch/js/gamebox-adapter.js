@@ -58,7 +58,7 @@
   };
 
   window.onGameBoxRestart = function () {
-    const backBtn = document.getElementById('backBtn');
+    const backBtn = document.getElementById('leave') || document.getElementById('backBtn');
     const battleEl = document.getElementById('battle');
     if (backBtn && battleEl && !battleEl.classList.contains('hidden')) {
       backBtn.click();

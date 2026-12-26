@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "游戏盒子离线小游戏合集"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "游戏盒子主入口"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "游戏盒子"
+    }
+  ]
+}

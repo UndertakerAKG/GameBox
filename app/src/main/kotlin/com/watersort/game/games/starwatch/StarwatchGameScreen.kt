@@ -84,7 +84,7 @@ fun StarwatchGameScreen(
     val subtitleText = when {
         clearedLevels > 0 -> "已通 $clearedLevels/100 关 · ★$totalStars"
         totalStars > 0 -> "已获 ★$totalStars · 100关塔防"
-        else -> "100关魔法塔防 · 怪物图鉴 · 4首原声"
+        else -> "100关独立地图 · 50种怪物图鉴 · 12首原声"
     }
 
     DisposableEffect(Unit) {

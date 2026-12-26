@@ -1,0 +1,9 @@
+{
+  "name": "entry",
+  "version": "3.2.0",
+  "description": "GameBox HarmonyOS NEXT Entry Module",
+  "main": "",
+  "author": "GameBox",
+  "license": "Apache-2.0",
+  "dependencies": {}
+}
