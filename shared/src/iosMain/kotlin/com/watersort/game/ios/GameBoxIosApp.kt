@@ -448,7 +448,7 @@ private fun IosGameHubScreen(
         ModalBottomSheet(
             onDismissRequest = { showSettings = false },
             sheetState = sheetState,
-            containerColor = palette.sheetBackground
+            containerColor = palette.backgroundMid
         ) {
             Column(
                 modifier = Modifier
@@ -475,7 +475,7 @@ private fun IosGameHubScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = style.label,
+                                text = style.displayName,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (active && palette.isDark) Color(0xFF0A1228) else if (active) Color.White else palette.textPrimary,
