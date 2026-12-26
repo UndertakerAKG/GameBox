@@ -1,13 +1,13 @@
 {
-  "tagName": "v3.1.0",
-  "versionCode": 16,
-  "title": "v3.1.0 · 原生移植经典 4399《宠物连连看 2.5》（全原版素材+9关+自动存档）",
-  "releaseNotes": "1. 🐾 原生移植 4399 经典《宠物连连看 2.5》：100% Kotlin + Jetpack Compose 原生重构，直接提取原版 Flash 全部 45 张无损宠物图块与 3 组原声点击/消除/通关音效，零 WebView、低延迟秒开！\n2. 🧭 100% 还原原版 9 关规则：10×14 经典棋盘（70 对宠物），200 秒倒计时 + 消除回血 +3 秒，第 1~2 关静止（30/35 种），第 3 关上下分离，第 4 关左右分离，第 5~8 关左/下/上/右移，第 9 关向心聚拢！\n3. 💾 完整残局存档与双端屏幕适配：支持自动存档/续玩、暂停防偷看、自由选关（不丢进度）、提示与死局重排；OPPO Pad Air 6（7:5）1:1 贴合 14×10 原版棋盘，OPPO Find X8 Ultra 竖屏自动切换 10×14 大格布局且支持一键切换原版比例。\n4. 📦 正式签名 Release 包（GameBox-3.1.0.apk），支持免梯子一键国内 OTA 无缝覆盖升级。",
-  "apkName": "GameBox-3.1.0.apk",
-  "apkDownloadUrl": "https://gitcode.com/zeroone01/GameBox/releases/download/v3.1.0/GameBox-3.1.0.apk",
-  "fallbackApkUrl": "https://github.com/UndertakerAKG/GameBox/releases/download/v3.1.0/GameBox-3.1.0.apk",
+  "tagName": "v3.2.0",
+  "versionCode": 17,
+  "title": "v3.2.0 · 《宠物连连看 2.5》超级扩关至 50 关 + 15 种花样移位规则！",
+  "releaseNotes": "1. 🐾 《宠物连连看 2.5》关卡大幅扩充至 50 关（内置原生版 + 独立插件版 v1.1.0 同步升级！）：\n   - 第 1~9 关：100% 保留原版 4399 经典 9 关规则（30/35/40 宠，200 秒，静止/上下分/左右分/四向/向心聚拢）。\n   - 第 10~19 关：解锁 42 只原版宠物 + 新增 7 大花样移位（上下聚中、左右聚中、四角扩散、交错横移、交错纵移、左上收拢、右下收拢）！\n   - 第 20~49 关：全 45 只原版隐藏宠物齐登场，14 种花样轮番交替 + 渐进限时提速（170s → 115s）！\n   - 第 50 关：终极殿堂关 👑（全 45 宠 + 向心聚拢 + 110 秒极速决战）！\n2. 💾 50 关自由选关与无缝存档：支持 50 关任意选关不丢进度，完整兼容旧版残局存档与最高分记录。\n3. 📦 正式签名 Release 包（GameBox-3.2.0.apk），同时上架独立原生插件 PetLink25-v1.1.0.gbplugin，支持免梯子一键 OTA 升级或插件商店热更新。",
+  "apkName": "GameBox-3.2.0.apk",
+  "apkDownloadUrl": "https://gitcode.com/zeroone01/GameBox/releases/download/v3.2.0/GameBox-3.2.0.apk",
+  "fallbackApkUrl": "https://github.com/UndertakerAKG/GameBox/releases/download/v3.2.0/GameBox-3.2.0.apk",
   "apkSizeBytes": 15034982,
-  "htmlUrl": "https://gitcode.com/zeroone01/GameBox/releases/tag/v3.1.0",
+  "htmlUrl": "https://gitcode.com/zeroone01/GameBox/releases/tag/v3.2.0",
   "apkMirrors": [
     "https://gh-proxy.com/",
     "https://ghproxy.net/"

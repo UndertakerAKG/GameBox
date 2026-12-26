@@ -107,8 +107,8 @@ class OtaUpdateManagerTest {
             sourceLabel = "GitCode 国内直连"
         )
         assertNotNull(rel)
-        assertEquals("v3.1.0", rel!!.tagName)
-        assertEquals("GameBox-3.1.0.apk", rel.apkName)
+        assertEquals("v3.2.0", rel!!.tagName)
+        assertEquals("GameBox-3.2.0.apk", rel.apkName)
         assertTrue(rel.apkDownloadUrl.startsWith("https://gitcode.com/"))
         assertTrue(rel.fallbackApkUrl.startsWith("https://github.com/"))
         assertTrue(rel.extraMirrorPrefixes.isNotEmpty())

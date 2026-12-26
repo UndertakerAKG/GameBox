@@ -266,7 +266,7 @@ object MiniGameCatalog {
     val petLink25Game = MiniGameDescriptor(
         id = ID_PET_LINK,
         title = "宠物连连看 2.5",
-        subtitle = "经典4399原生移植 · 9关原版素材",
+        subtitle = "经典4399原生移植 · 50关原版素材",
         category = GameCategory.PUZZLE,
         iconEmoji = "🐾",
         accentStart = Color(0xFF4ADE80),
@@ -274,7 +274,7 @@ object MiniGameCatalog {
         rules = listOf(
             GameRuleStep("🐾", "100% 原版宠物与音效", "完整移植 4399 经典宠物连连看 2.5 全部 45 种原版卡通宠物图块与原声点击、消除、通关音效！"),
             GameRuleStep("⚡", "10×14 棋盘两折连消", "每局 140 只宠物（70 对），选中两只相同宠物且连线拐弯不超过 2 次即可消除，+10 分并恢复 +3 秒时间！"),
-            GameRuleStep("🧭", "经典 9 关移位规则", "第 1~2 关静止（30/35 种），第 3 关上下分离，第 4 关左右分离，第 5~8 关左/下/上/右移，第 9 关向心聚拢！"),
+            GameRuleStep("🧭", "50 关超丰富移位规则", "第 1~9 关 100% 还原原版经典移位；第 10~50 关解锁全 45 种原版宠物 + 上下/左右聚中、四角扩散、交错横/纵移、左上/右下收拢与极速挑战！"),
             GameRuleStep("💾", "随时暂停与自动存档", "每步自动保存残局进度（关卡、剩余宠物、时间、生命与得分），支持自由选关与随时续玩。")
         ),
         tips = listOf(

@@ -11,9 +11,11 @@ import kotlin.random.Random
 class PetLinkEngineTest {
 
     @Test
-    fun `all 9 classic stages have exact pet counts and shift modes`() {
+    fun `all 50 stages preserve classic 1 to 9 rules and scale extended chapters through 50`() {
+        assertEquals(50, PetLinkEngine.TOTAL_LEVELS)
         assertEquals(30, PetLinkEngine.stageSpecFor(1).distinctPets)
         assertEquals(PetShiftMode.NONE, PetLinkEngine.stageSpecFor(1).shiftMode)
+        assertEquals(2000, PetLinkEngine.stageSpecFor(1).timeLimitTenths)
 
         assertEquals(35, PetLinkEngine.stageSpecFor(2).distinctPets)
         assertEquals(PetShiftMode.NONE, PetLinkEngine.stageSpecFor(2).shiftMode)
@@ -26,6 +28,14 @@ class PetLinkEngineTest {
         assertEquals(PetShiftMode.SHIFT_UP, PetLinkEngine.stageSpecFor(7).shiftMode)
         assertEquals(PetShiftMode.SHIFT_RIGHT, PetLinkEngine.stageSpecFor(8).shiftMode)
         assertEquals(PetShiftMode.GATHER_CENTER, PetLinkEngine.stageSpecFor(9).shiftMode)
+
+        // Extended stages 10..50 unlock all 42..45 original pets and tighten timer down to 110s
+        assertEquals(42, PetLinkEngine.stageSpecFor(10).distinctPets)
+        assertEquals(PetShiftMode.GATHER_VERTICAL, PetLinkEngine.stageSpecFor(10).shiftMode)
+        assertEquals(45, PetLinkEngine.stageSpecFor(20).distinctPets)
+        assertEquals(45, PetLinkEngine.stageSpecFor(50).distinctPets)
+        assertEquals(1100, PetLinkEngine.stageSpecFor(50).timeLimitTenths)
+        assertEquals(PetShiftMode.GATHER_CENTER, PetLinkEngine.stageSpecFor(50).shiftMode)
     }
 
     @Test
@@ -88,6 +98,19 @@ class PetLinkEngineTest {
         assertEquals(2, gcRes.cells[6])  // (1,2)
         assertEquals(3, gcRes.cells[9])  // (2,1)
         assertEquals(4, gcRes.cells[10]) // (2,2)
+
+        // Test ALTERNATE_ROWS (row 0 -> left, row 1 -> right)
+        val altRes = PetLinkEngine.applyShift(leftSrc, PetShiftMode.ALTERNATE_ROWS)
+        assertEquals(listOf(3, 7, -1, -1, -1, -1, 1, 2), altRes.cells)
+
+        // Test SPLIT_OUTWARD (center 4 push to 4 corners)
+        val soCells = MutableList(16) { -1 }
+        soCells[5] = 1; soCells[6] = 2; soCells[9] = 3; soCells[10] = 4
+        val soRes = PetLinkEngine.applyShift(PetLinkBoard(4, 4, soCells), PetShiftMode.SPLIT_OUTWARD)
+        assertEquals(1, soRes.cells[0])
+        assertEquals(2, soRes.cells[3])
+        assertEquals(3, soRes.cells[12])
+        assertEquals(4, soRes.cells[15])
     }
 
     @Test

@@ -19,9 +19,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
@@ -65,17 +68,14 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /**
- * Pure Native Kotlin + Jetpack Compose Dynamic Plugin: 🐾 宠物连连看 2.5 (4399 Classic Port).
- *
- * Bundles all 45 lossless original pet PNG sprites and 3 original SWF audio files directly inside
- * the standalone `.gbplugin` package — zero WebView, works on any GameBox v2.4.0+ without reinstalling!
+ * Pure Native Kotlin + Jetpack Compose Dynamic Plugin: 🐾 宠物连连看 2.5 (50-Level Edition).
  */
 class PetLink25Plugin : NativeGamePlugin {
 
     override val pluginId: String = "pet_link_25_native"
     override val title: String = "宠物连连看 2.5"
-    override val subtitle: String = "原生插件 · 4399全原版素材 · 9关可存档"
-    override val version: String = "1.0.0"
+    override val subtitle: String = "原生插件 · 4399全原版素材 · 50关可存档"
+    override val version: String = "1.1.0"
     override val iconEmoji: String = "🐾"
     override val category: String = "puzzle"
     override val accentStartColor: Long = 0xFF4ADE80
@@ -84,12 +84,12 @@ class PetLink25Plugin : NativeGamePlugin {
     override val rules: List<PluginRuleStep> = listOf(
         PluginRuleStep("🐾", "100% 原版宠物与音效", "内置 4399 原版全部 45 张无损卡通宠物图块与原声点击、消除、通关音效，纯原生零 WebView！"),
         PluginRuleStep("⚡", "10×14 经典两折连消", "每局 140 只宠物（70 对），两折以内连线消除，+10 分并恢复 +3 秒倒计时！"),
-        PluginRuleStep("🧭", "完整 9 关移位规则", "第 1~2 关静止（30/35 种），第 3 关上下分离，第 4 关左右分离，第 5~8 关左/下/上/右移，第 9 关向心聚拢！"),
-        PluginRuleStep("💾", "自动存档与自由选关", "每步自动保存残局进度（关卡、剩余宠物、倒计时、生命与得分），支持弹窗续玩与自由选关。")
+        PluginRuleStep("🧭", "50 关超丰富花样移位", "第 1~9 关 100% 还原原版经典移位；第 10~50 关解锁全 45 只宠物 + 上下/左右聚中、四角扩散、交错横/纵移、左上/右下收拢与极速挑战！"),
+        PluginRuleStep("💾", "自动存档与自由选关", "每步自动保存残局进度（关卡、剩余宠物、倒计时、生命与得分），支持弹窗续玩与 50 关自由选关。")
     )
 
     override val tips: List<String> = listOf(
-        "初始 6 次生命/重排机会，过第 2~4 关 +1 次，过第 5~9 关 +2 次；提示和死局自动重排消耗 1 次生命。",
+        "初始 6 次生命/重排机会，过第 2~4 关 +1 次，过第 5~50 关 +2 次；提示和死局自动重排消耗 1 次生命。",
         "手机竖屏自动切换 10×14 竖排大格更易单手点按，平板 7:5 屏幕 1:1 还原原版 14×10 棋盘！"
     )
 
@@ -107,13 +107,21 @@ private enum class ShiftRule(val label: String, val badge: String) {
     SHIFT_DOWN("整体下落", "下落"),
     SHIFT_UP("整体上升", "上升"),
     SHIFT_RIGHT("整体右移", "右移"),
-    GATHER_CENTER("向心聚拢", "聚中心")
+    GATHER_CENTER("向心聚拢", "聚中心"),
+    GATHER_VERTICAL("上下聚中", "上下聚"),
+    GATHER_HORIZONTAL("左右聚中", "左右聚"),
+    SPLIT_OUTWARD("四角扩散", "四角散"),
+    ALTERNATE_ROWS("交错横移", "交错横"),
+    ALTERNATE_COLS("交错纵移", "交错纵"),
+    CORNER_TOP_LEFT("左上收拢", "左上收"),
+    CORNER_BOTTOM_RIGHT("右下收拢", "右下收")
 }
 
 private data class StageInfo(
     val level: Int,
     val distinctPets: Int,
     val shift: ShiftRule,
+    val timeLimitTenths: Int,
     val badge: String
 )
 
@@ -134,31 +142,56 @@ private data class SavedState(
 private object PluginPetEngine {
     const val ROWS = 10
     const val COLS = 14
-    const val TOTAL_LEVELS = 9
+    const val TOTAL_LEVELS = 50
     const val TOTAL_SPRITES = 45
     const val MAX_TIME_TENTHS = 2000
     const val MATCH_BONUS_TENTHS = 30
     const val MATCH_SCORE = 10
     const val INITIAL_LIVES = 6
 
-    fun stageFor(level: Int): StageInfo = when (level.coerceIn(1, TOTAL_LEVELS)) {
-        1 -> StageInfo(1, 30, ShiftRule.NONE, "30宠·静止")
-        2 -> StageInfo(2, 35, ShiftRule.NONE, "35宠·静止")
-        3 -> StageInfo(3, 40, ShiftRule.SPLIT_VERTICAL, "上下分")
-        4 -> StageInfo(4, 40, ShiftRule.SPLIT_HORIZONTAL, "左右分")
-        5 -> StageInfo(5, 40, ShiftRule.SHIFT_LEFT, "左移")
-        6 -> StageInfo(6, 40, ShiftRule.SHIFT_DOWN, "下落")
-        7 -> StageInfo(7, 40, ShiftRule.SHIFT_UP, "上升")
-        8 -> StageInfo(8, 40, ShiftRule.SHIFT_RIGHT, "右移")
-        else -> StageInfo(9, 40, ShiftRule.GATHER_CENTER, "聚中心")
+    private val extendedCycle = listOf(
+        ShiftRule.GATHER_VERTICAL,
+        ShiftRule.GATHER_HORIZONTAL,
+        ShiftRule.SPLIT_OUTWARD,
+        ShiftRule.ALTERNATE_ROWS,
+        ShiftRule.ALTERNATE_COLS,
+        ShiftRule.CORNER_TOP_LEFT,
+        ShiftRule.CORNER_BOTTOM_RIGHT,
+        ShiftRule.SPLIT_VERTICAL,
+        ShiftRule.SPLIT_HORIZONTAL,
+        ShiftRule.GATHER_CENTER,
+        ShiftRule.SHIFT_DOWN,
+        ShiftRule.SHIFT_LEFT,
+        ShiftRule.SHIFT_UP,
+        ShiftRule.SHIFT_RIGHT
+    )
+
+    fun stageFor(level: Int): StageInfo = when (val lvl = level.coerceIn(1, TOTAL_LEVELS)) {
+        1 -> StageInfo(1, 30, ShiftRule.NONE, 2000, "30宠")
+        2 -> StageInfo(2, 35, ShiftRule.NONE, 2000, "35宠")
+        3 -> StageInfo(3, 40, ShiftRule.SPLIT_VERTICAL, 2000, "上下分")
+        4 -> StageInfo(4, 40, ShiftRule.SPLIT_HORIZONTAL, 2000, "左右分")
+        5 -> StageInfo(5, 40, ShiftRule.SHIFT_LEFT, 2000, "左移")
+        6 -> StageInfo(6, 40, ShiftRule.SHIFT_DOWN, 2000, "下落")
+        7 -> StageInfo(7, 40, ShiftRule.SHIFT_UP, 2000, "上升")
+        8 -> StageInfo(8, 40, ShiftRule.SHIFT_RIGHT, 2000, "右移")
+        9 -> StageInfo(9, 40, ShiftRule.GATHER_CENTER, 2000, "聚中心")
+        TOTAL_LEVELS -> StageInfo(TOTAL_LEVELS, TOTAL_SPRITES, ShiftRule.GATHER_CENTER, 1100, "终极👑")
+        else -> {
+            val pets = if (lvl <= 19) 42 else TOTAL_SPRITES
+            val shift = extendedCycle[(lvl - 10) % extendedCycle.size]
+            val sec = (190 - ((lvl - 10) * 75) / 39).coerceIn(115, 190)
+            val badge = if (lvl >= 35) "${shift.badge}⚡" else shift.badge
+            StageInfo(lvl, pets, shift, sec * 10, badge)
+        }
     }
 
     fun lifeReward(nextLevel: Int): Int = if (nextLevel > 4) 2 else 1
 
-    fun clearBonus(timeLeftTenths: Int): Int {
-        val elapsedTenths = (MAX_TIME_TENTHS - timeLeftTenths).coerceAtLeast(0)
-        val currentFrame = elapsedTenths * 1.2
-        return ((1800.0 - currentFrame) / 3.0).roundToInt().coerceAtLeast(0)
+    fun clearBonus(timeLeftTenths: Int, maxTimeTenths: Int): Int {
+        val elapsedTenths = (maxTimeTenths - timeLeftTenths).coerceAtLeast(0)
+        val scaledFrame = elapsedTenths * 1.2 * (MAX_TIME_TENTHS.toDouble() / maxTimeTenths.coerceAtLeast(100))
+        return ((1800.0 - scaledFrame) / 3.0).roundToInt().coerceAtLeast(0)
     }
 
     fun createBoard(level: Int, random: Random = Random.Default): BoardState {
@@ -264,41 +297,48 @@ private object PluginPetEngine {
         if (rule == ShiftRule.NONE) return board
         val rows = board.rows; val cols = board.cols
         val g = Array(rows) { r -> IntArray(cols) { c -> board.cells[r * cols + c] } }
+
+        fun rowL(r: Int, lo: Int = 0, hi: Int = cols) {
+            var w = lo
+            for (c in lo until hi) { val v = g[r][c]; if (v >= 0) { g[r][c] = -1; g[r][w++] = v } }
+        }
+        fun rowR(r: Int, lo: Int = 0, hi: Int = cols) {
+            var w = hi - 1
+            for (c in hi - 1 downTo lo) { val v = g[r][c]; if (v >= 0) { g[r][c] = -1; g[r][w--] = v } }
+        }
+        fun colU(c: Int, lo: Int = 0, hi: Int = rows) {
+            var w = lo
+            for (r in lo until hi) { val v = g[r][c]; if (v >= 0) { g[r][c] = -1; g[w++][c] = v } }
+        }
+        fun colD(c: Int, lo: Int = 0, hi: Int = rows) {
+            var w = hi - 1
+            for (r in hi - 1 downTo lo) { val v = g[r][c]; if (v >= 0) { g[r][c] = -1; g[w--][c] = v } }
+        }
+
+        val midR = rows / 2; val midC = cols / 2
         when (rule) {
             ShiftRule.NONE -> Unit
-            ShiftRule.SHIFT_LEFT -> for (r in 0 until rows) {
-                var w = 0
-                for (c in 0 until cols) { val v = g[r][c]; if (v >= 0) { g[r][c] = -1; g[r][w++] = v } }
+            ShiftRule.SHIFT_LEFT -> for (r in 0 until rows) rowL(r)
+            ShiftRule.SHIFT_RIGHT -> for (r in 0 until rows) rowR(r)
+            ShiftRule.SHIFT_DOWN -> for (c in 0 until cols) colD(c)
+            ShiftRule.SHIFT_UP -> for (c in 0 until cols) colU(c)
+            ShiftRule.SPLIT_VERTICAL -> for (c in 0 until cols) { colU(c, 0, midR); colD(c, midR, rows) }
+            ShiftRule.SPLIT_HORIZONTAL -> for (r in 0 until rows) { rowL(r, 0, midC); rowR(r, midC, cols) }
+            ShiftRule.GATHER_VERTICAL -> for (c in 0 until cols) { colD(c, 0, midR); colU(c, midR, rows) }
+            ShiftRule.GATHER_HORIZONTAL -> for (r in 0 until rows) { rowR(r, 0, midC); rowL(r, midC, cols) }
+            ShiftRule.SPLIT_OUTWARD -> {
+                for (c in 0 until cols) { colU(c, 0, midR); colD(c, midR, rows) }
+                for (r in 0 until rows) { rowL(r, 0, midC); rowR(r, midC, cols) }
             }
-            ShiftRule.SHIFT_RIGHT -> for (r in 0 until rows) {
-                var w = cols - 1
-                for (c in cols - 1 downTo 0) { val v = g[r][c]; if (v >= 0) { g[r][c] = -1; g[r][w--] = v } }
+            ShiftRule.ALTERNATE_ROWS -> for (r in 0 until rows) { if (r % 2 == 0) rowL(r) else rowR(r) }
+            ShiftRule.ALTERNATE_COLS -> for (c in 0 until cols) { if (c % 2 == 0) colD(c) else colU(c) }
+            ShiftRule.CORNER_TOP_LEFT -> {
+                for (r in 0 until rows) rowL(r)
+                for (c in 0 until cols) colU(c)
             }
-            ShiftRule.SHIFT_DOWN -> for (c in 0 until cols) {
-                var w = rows - 1
-                for (r in rows - 1 downTo 0) { val v = g[r][c]; if (v >= 0) { g[r][c] = -1; g[w--][c] = v } }
-            }
-            ShiftRule.SHIFT_UP -> for (c in 0 until cols) {
-                var w = 0
-                for (r in 0 until rows) { val v = g[r][c]; if (v >= 0) { g[r][c] = -1; g[w++][c] = v } }
-            }
-            ShiftRule.SPLIT_VERTICAL -> {
-                val mid = rows / 2
-                for (c in 0 until cols) {
-                    var wt = 0
-                    for (r in 0 until mid) { val v = g[r][c]; if (v >= 0) { g[r][c] = -1; g[wt++][c] = v } }
-                    var wb = rows - 1
-                    for (r in rows - 1 downTo mid) { val v = g[r][c]; if (v >= 0) { g[r][c] = -1; g[wb--][c] = v } }
-                }
-            }
-            ShiftRule.SPLIT_HORIZONTAL -> {
-                val mid = cols / 2
-                for (r in 0 until rows) {
-                    var wl = 0
-                    for (c in 0 until mid) { val v = g[r][c]; if (v >= 0) { g[r][c] = -1; g[r][wl++] = v } }
-                    var wr = cols - 1
-                    for (c in cols - 1 downTo mid) { val v = g[r][c]; if (v >= 0) { g[r][c] = -1; g[r][wr--] = v } }
-                }
+            ShiftRule.CORNER_BOTTOM_RIGHT -> {
+                for (r in 0 until rows) rowR(r)
+                for (c in 0 until cols) colD(c)
             }
             ShiftRule.GATHER_CENTER -> {
                 val mrt = rows / 2 - 1; val mrb = rows / 2
@@ -350,8 +390,9 @@ private object PluginPetEngine {
         val p = payload.split("|")
         if (p.size < 8 || p[0] != "v1") return null
         val lvl = p[1].toInt().coerceIn(1, TOTAL_LEVELS)
+        val maxT = stageFor(lvl).timeLimitTenths
         val sc = p[2].toInt().coerceAtLeast(0)
-        val t = p[3].toInt().coerceIn(1, MAX_TIME_TENTHS)
+        val t = p[3].toInt().coerceIn(1, maxT)
         val lv = p[4].toInt().coerceAtLeast(0)
         val r = p[5].toInt(); val c = p[6].toInt()
         val cells = p[7].split(",").map { it.toInt() }
@@ -431,7 +472,7 @@ private fun PetLink25PluginView(host: PluginHostBridge) {
     var latestStage by remember { mutableIntStateOf(host.latestStage.coerceIn(1, PluginPetEngine.TOTAL_LEVELS)) }
     var stage by remember { mutableIntStateOf(latestStage) }
     var score by remember { mutableIntStateOf(0) }
-    var timeLeftTenths by remember { mutableIntStateOf(PluginPetEngine.MAX_TIME_TENTHS) }
+    var timeLeftTenths by remember { mutableIntStateOf(PluginPetEngine.stageFor(latestStage).timeLimitTenths) }
     var lives by remember { mutableIntStateOf(PluginPetEngine.INITIAL_LIVES) }
     var board by remember { mutableStateOf(PluginPetEngine.createBoard(latestStage)) }
 
@@ -473,16 +514,17 @@ private fun PetLink25PluginView(host: PluginHostBridge) {
         if (PluginPetEngine.isCleared(b) || showGameOver) return
         val left = PluginPetEngine.remainingPairs(b)
         val sec = (t + 9) / 10
-        val summary = "第 $lvl/9 关(${PluginPetEngine.stageFor(lvl).shift.badge}) · 剩 $left 对 · ${sec}s · ${sc}分"
+        val summary = "第 $lvl/${PluginPetEngine.TOTAL_LEVELS} 关(${PluginPetEngine.stageFor(lvl).shift.badge}) · 剩 $left 对 · ${sec}s · ${sc}分"
         host.saveSnapshot(summary, PluginPetEngine.serialize(SavedState(lvl, sc, t, lv, b)))
     }
 
     fun startStage(lvl: Int, keepScore: Boolean = false, keepLives: Boolean = false) {
         val safe = lvl.coerceIn(1, PluginPetEngine.TOTAL_LEVELS)
+        val info = PluginPetEngine.stageFor(safe)
         stage = safe
         if (!keepScore) score = 0
         if (!keepLives) lives = PluginPetEngine.INITIAL_LIVES
-        timeLeftTenths = PluginPetEngine.MAX_TIME_TENTHS
+        timeLeftTenths = info.timeLimitTenths
         board = PluginPetEngine.createBoard(safe)
         selectedIdx = null
         hintPair = null
@@ -588,14 +630,14 @@ private fun PetLink25PluginView(host: PluginHostBridge) {
         var nextBoard = PluginPetEngine.applyShift(board.copy(cells = nextCells), stageInfo.shift)
         score += PluginPetEngine.MATCH_SCORE
         timeLeftTenths = (timeLeftTenths + PluginPetEngine.MATCH_BONUS_TENTHS)
-            .coerceAtMost(PluginPetEngine.MAX_TIME_TENTHS)
+            .coerceAtMost(stageInfo.timeLimitTenths)
         host.saveBestScore(score)
         toastMsg = "+10 · +3s"
 
         if (PluginPetEngine.isCleared(nextBoard)) {
             board = nextBoard
             petAudio.playClear { host.playSound(PluginSound.WIN) }
-            val bonus = PluginPetEngine.clearBonus(timeLeftTenths)
+            val bonus = PluginPetEngine.clearBonus(timeLeftTenths, stageInfo.timeLimitTenths)
             lastBonus = bonus
             score += bonus
             host.saveBestScore(score)
@@ -652,8 +694,7 @@ private fun PetLink25PluginView(host: PluginHostBridge) {
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Classic 4399 Countdown Bar + Status Strip
-                val frac = (timeLeftTenths.toFloat() / PluginPetEngine.MAX_TIME_TENTHS).coerceIn(0f, 1f)
+                val frac = (timeLeftTenths.toFloat() / stageInfo.timeLimitTenths.coerceAtLeast(10)).coerceIn(0f, 1f)
                 val secLeft = (timeLeftTenths + 9) / 10
                 val barColor = when {
                     frac > 0.45f -> Color(0xFF4ADE80)
@@ -675,7 +716,7 @@ private fun PetLink25PluginView(host: PluginHostBridge) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "第$stage/9关 · ${stageInfo.shift.label}",
+                            text = "第$stage/${PluginPetEngine.TOTAL_LEVELS}关 · ${stageInfo.shift.label}",
                             color = Color(0xFFBEF264),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
@@ -710,7 +751,6 @@ private fun PetLink25PluginView(host: PluginHostBridge) {
                     }
                 }
 
-                // Aspect-fitted Playfield
                 BoxWithConstraints(
                     modifier = Modifier
                         .weight(1f)
@@ -819,7 +859,7 @@ private fun PetLink25PluginView(host: PluginHostBridge) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    PluginActionBtn("☰ 自由选关（第$stage/9关）", btnHeight, btnFontSp, Modifier.weight(1f)) {
+                    PluginActionBtn("☰ 选关（第$stage/${PluginPetEngine.TOTAL_LEVELS}关）", btnHeight, btnFontSp, Modifier.weight(1f)) {
                         showLevelPicker = true
                     }
                     if (isPortraitPhone) {
@@ -851,55 +891,77 @@ private fun PetLink25PluginView(host: PluginHostBridge) {
             }
         }
 
-        // Level Picker Overlay
+        // Scrollable 50-Level Picker Overlay (10 rows × 5 columns)
         if (showLevelPicker) {
             PluginModalOverlay(onDismiss = { showLevelPicker = false }) {
-                Text("🐾 宠物连连看 2.5 · 自由选关", color = Color(0xFFBEF264), fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-                Text("最新进度：第 $latestStage/9 关（任意选关不丢进度）", color = Color(0xFF94A3B8), fontSize = 12.sp)
-                Spacer(Modifier.height(6.dp))
-                for (row in 0 until 3) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        for (col in 0 until 3) {
-                            val lvl = row * 3 + col + 1
-                            val info = PluginPetEngine.stageFor(lvl)
-                            val isCurrent = lvl == stage
-                            val isCleared = lvl in clearedLevels
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isCurrent) Color(0xFF166534) else Color(0xFF1E293B))
-                                    .border(
-                                        width = if (isCurrent) 2.dp else 1.dp,
-                                        color = if (isCurrent) Color(0xFF4ADE80) else Color(0xFF334155),
-                                        shape = RoundedCornerShape(10.dp)
+                Text("🐾 宠物连连看 2.5 · 精选 50 关", color = Color(0xFFBEF264), fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                Text(
+                    "最新进度：第 $latestStage/50 关 · 已通关 ${clearedLevels.size}/50（任意选关不丢进度）",
+                    color = Color(0xFF94A3B8),
+                    fontSize = 11.5.sp,
+                    textAlign = TextAlign.Center
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    for (row in 0 until 10) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            for (col in 0 until 5) {
+                                val lvl = row * 5 + col + 1
+                                val info = PluginPetEngine.stageFor(lvl)
+                                val isCurrent = lvl == stage
+                                val isCleared = lvl in clearedLevels
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(
+                                            when {
+                                                isCurrent -> Color(0xFF166534)
+                                                isCleared -> Color(0xFF1E3A2F)
+                                                else -> Color(0xFF1E293B)
+                                            }
+                                        )
+                                        .border(
+                                            width = if (isCurrent) 2.dp else 1.dp,
+                                            color = when {
+                                                isCurrent -> Color(0xFF4ADE80)
+                                                isCleared -> Color(0x884ADE80)
+                                                else -> Color(0xFF334155)
+                                            },
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                        .clickable {
+                                            showLevelPicker = false
+                                            startStage(lvl)
+                                        }
+                                        .padding(vertical = 6.dp, horizontal = 2.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = if (isCleared) "${lvl}✓" else "$lvl",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp
                                     )
-                                    .clickable {
-                                        showLevelPicker = false
-                                        startStage(lvl)
-                                    }
-                                    .padding(vertical = 8.dp, horizontal = 4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = if (isCleared) "第${lvl}关 ✓" else "第${lvl}关",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
-                                )
-                                Text(
-                                    text = info.badge,
-                                    color = Color(0xFF86EFAC),
-                                    fontSize = 10.sp
-                                )
+                                    Text(
+                                        text = info.badge,
+                                        color = Color(0xFF86EFAC),
+                                        fontSize = 9.sp,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(4.dp))
                 OutlinedButton(
                     onClick = { showLevelPicker = false },
                     modifier = Modifier.fillMaxWidth(),
@@ -918,7 +980,7 @@ private fun PetLink25PluginView(host: PluginHostBridge) {
                 Text("🎉", fontSize = 38.sp)
                 Text("第 $stage 关完美过关！", color = Color(0xFFBEF264), fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
                 Text(
-                    text = "速度时间奖：+$lastBonus 分\n当前总分：$score 分 · 奖励生命 +$reward\n下一关（第 $next 关）：${nextInfo.distinctPets}种宠物 · ${nextInfo.shift.label}",
+                    text = "速度时间奖：+$lastBonus 分\n当前总分：$score 分 · 奖励生命 +$reward\n下一关（第 $next 关）：${nextInfo.distinctPets}种宠物 · ${nextInfo.shift.label} · ${nextInfo.timeLimitTenths / 10}秒",
                     color = Color(0xFFE2E8F0),
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center
@@ -940,9 +1002,9 @@ private fun PetLink25PluginView(host: PluginHostBridge) {
         if (showAllClear) {
             PluginModalOverlay(onDismiss = {}) {
                 Text("🏆", fontSize = 42.sp)
-                Text("全部 9 关大满贯通关！", color = Color(0xFFFDE047), fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
+                Text("全部 50 关大满贯通关！", color = Color(0xFFFDE047), fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
                 Text(
-                    text = "你已征服 4399 宠物连连看 2.5 全部 9 关！\n本关速度奖：+$lastBonus 分\n最终总分：$score 分",
+                    text = "传奇诞生！你已征服《宠物连连看 2.5》全部 50 关！\n本关速度奖：+$lastBonus 分\n最终总分：$score 分",
                     color = Color(0xFFE2E8F0),
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center
@@ -1147,7 +1209,7 @@ private fun PluginModalOverlay(
             .fillMaxSize()
             .background(Color(0xBB000000))
             .clickable(onClick = onDismiss)
-            .padding(20.dp),
+            .padding(16.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -1157,7 +1219,7 @@ private fun PluginModalOverlay(
                 .background(Color(0xFF0F172A))
                 .border(1.5.dp, Color(0x884ADE80), RoundedCornerShape(18.dp))
                 .clickable(enabled = false) {}
-                .padding(18.dp),
+                .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {

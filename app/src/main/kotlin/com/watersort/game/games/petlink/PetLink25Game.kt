@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,7 +78,9 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /**
- * Authentic 4399 宠物连连看 2.5 (Pet Link 2.5) post-match board shift rules across all 9 stages.
+ * Post-match board shift mechanics across all 50 stages:
+ * - Stages 1..9: 100% authentic 4399 宠物连连看 2.5 classic progression
+ * - Stages 10..50: Extended master shift variations + full 45-pet roster + progressive time challenge
  */
 enum class PetShiftMode(val label: String, val shortBadge: String) {
     NONE("静止不动", "静止"),
@@ -89,7 +90,14 @@ enum class PetShiftMode(val label: String, val shortBadge: String) {
     SHIFT_DOWN("整体下落", "下落"),
     SHIFT_UP("整体上升", "上升"),
     SHIFT_RIGHT("整体右移", "右移"),
-    GATHER_CENTER("向心聚拢", "聚中心")
+    GATHER_CENTER("向心聚拢", "聚中心"),
+    GATHER_VERTICAL("上下聚中", "上下聚"),
+    GATHER_HORIZONTAL("左右聚中", "左右聚"),
+    SPLIT_OUTWARD("四角扩散", "四角散"),
+    ALTERNATE_ROWS("交错横移", "交错横"),
+    ALTERNATE_COLS("交错纵移", "交错纵"),
+    CORNER_TOP_LEFT("左上收拢", "左上收"),
+    CORNER_BOTTOM_RIGHT("右下收拢", "右下收")
 }
 
 data class PetLinkStageSpec(
@@ -98,6 +106,7 @@ data class PetLinkStageSpec(
     val cols: Int,
     val distinctPets: Int,
     val shiftMode: PetShiftMode,
+    val timeLimitTenths: Int,
     val badge: String
 )
 
@@ -116,50 +125,96 @@ data class PetLinkSnapshot(
 )
 
 /**
- * Pure Kotlin game engine faithfully replicating 4399 宠物连连看 2.5 (game.swf):
- * - 10×14 = 140 tiles (70 pairs), 12×16 padded pathfinding channel (max 2 turns)
- * - 9 classic stages with 30 / 35 / 40 distinct pets and exact per-stage shift rules
- * - 200s countdown timer, +3.0s per match, +10 pts per match, speed clear bonus
- * - Shared life/shuffle counter starting at 6 (+1 on Lv 2..4, +2 on Lv 5..9)
+ * Pure Kotlin game engine faithfully replicating 4399 宠物连连看 2.5 (game.swf)
+ * and expanding it to 50 rich, progressive stages:
+ * - Stages 1..9: Exact original 4399 rules (30/35/40 pets, 200s, classic shift sequence)
+ * - Stages 10..50: Full 42~45 original pet roster, 7 extended shift rules, progressive speed challenge (190s -> 110s)
  */
 object PetLinkEngine {
     const val CLASSIC_ROWS = 10
     const val CLASSIC_COLS = 14
-    const val TOTAL_LEVELS = 9
+    const val TOTAL_LEVELS = 50
     const val TOTAL_SPRITES = 45
-    const val MAX_TIME_TENTHS = 2000 // 200.0 seconds (2400 frames @ 12 FPS)
+    const val MAX_TIME_TENTHS = 2000 // Classic 200.0 seconds (2400 frames @ 12 FPS)
     const val MATCH_TIME_BONUS_TENTHS = 30 // +3.0 seconds per match (-36 frames @ 12 FPS)
     const val MATCH_SCORE = 10
     const val INITIAL_LIVES = 6
 
+    private val extendedCycle = listOf(
+        PetShiftMode.GATHER_VERTICAL,
+        PetShiftMode.GATHER_HORIZONTAL,
+        PetShiftMode.SPLIT_OUTWARD,
+        PetShiftMode.ALTERNATE_ROWS,
+        PetShiftMode.ALTERNATE_COLS,
+        PetShiftMode.CORNER_TOP_LEFT,
+        PetShiftMode.CORNER_BOTTOM_RIGHT,
+        PetShiftMode.SPLIT_VERTICAL,
+        PetShiftMode.SPLIT_HORIZONTAL,
+        PetShiftMode.GATHER_CENTER,
+        PetShiftMode.SHIFT_DOWN,
+        PetShiftMode.SHIFT_LEFT,
+        PetShiftMode.SHIFT_UP,
+        PetShiftMode.SHIFT_RIGHT
+    )
+
     fun stageSpecFor(level: Int): PetLinkStageSpec {
         val lvl = level.coerceIn(1, TOTAL_LEVELS)
         return when (lvl) {
-            1 -> PetLinkStageSpec(1, CLASSIC_ROWS, CLASSIC_COLS, 30, PetShiftMode.NONE, "30宠·静止")
-            2 -> PetLinkStageSpec(2, CLASSIC_ROWS, CLASSIC_COLS, 35, PetShiftMode.NONE, "35宠·静止")
-            3 -> PetLinkStageSpec(3, CLASSIC_ROWS, CLASSIC_COLS, 40, PetShiftMode.SPLIT_VERTICAL, "上下分")
-            4 -> PetLinkStageSpec(4, CLASSIC_ROWS, CLASSIC_COLS, 40, PetShiftMode.SPLIT_HORIZONTAL, "左右分")
-            5 -> PetLinkStageSpec(5, CLASSIC_ROWS, CLASSIC_COLS, 40, PetShiftMode.SHIFT_LEFT, "左移")
-            6 -> PetLinkStageSpec(6, CLASSIC_ROWS, CLASSIC_COLS, 40, PetShiftMode.SHIFT_DOWN, "下落")
-            7 -> PetLinkStageSpec(7, CLASSIC_ROWS, CLASSIC_COLS, 40, PetShiftMode.SHIFT_UP, "上升")
-            8 -> PetLinkStageSpec(8, CLASSIC_ROWS, CLASSIC_COLS, 40, PetShiftMode.SHIFT_RIGHT, "右移")
-            else -> PetLinkStageSpec(9, CLASSIC_ROWS, CLASSIC_COLS, 40, PetShiftMode.GATHER_CENTER, "聚中心")
+            // Classic 4399 宠物连连看 2.5 — 100% authentic stages 1..9
+            1 -> PetLinkStageSpec(1, CLASSIC_ROWS, CLASSIC_COLS, 30, PetShiftMode.NONE, 2000, "30宠·静止")
+            2 -> PetLinkStageSpec(2, CLASSIC_ROWS, CLASSIC_COLS, 35, PetShiftMode.NONE, 2000, "35宠·静止")
+            3 -> PetLinkStageSpec(3, CLASSIC_ROWS, CLASSIC_COLS, 40, PetShiftMode.SPLIT_VERTICAL, 2000, "上下分")
+            4 -> PetLinkStageSpec(4, CLASSIC_ROWS, CLASSIC_COLS, 40, PetShiftMode.SPLIT_HORIZONTAL, 2000, "左右分")
+            5 -> PetLinkStageSpec(5, CLASSIC_ROWS, CLASSIC_COLS, 40, PetShiftMode.SHIFT_LEFT, 2000, "左移")
+            6 -> PetLinkStageSpec(6, CLASSIC_ROWS, CLASSIC_COLS, 40, PetShiftMode.SHIFT_DOWN, 2000, "下落")
+            7 -> PetLinkStageSpec(7, CLASSIC_ROWS, CLASSIC_COLS, 40, PetShiftMode.SHIFT_UP, 2000, "上升")
+            8 -> PetLinkStageSpec(8, CLASSIC_ROWS, CLASSIC_COLS, 40, PetShiftMode.SHIFT_RIGHT, 2000, "右移")
+            9 -> PetLinkStageSpec(9, CLASSIC_ROWS, CLASSIC_COLS, 40, PetShiftMode.GATHER_CENTER, 2000, "聚中心")
+            // Stage 50 — Grand Finale
+            TOTAL_LEVELS -> PetLinkStageSpec(
+                level = TOTAL_LEVELS,
+                rows = CLASSIC_ROWS,
+                cols = CLASSIC_COLS,
+                distinctPets = TOTAL_SPRITES,
+                shiftMode = PetShiftMode.GATHER_CENTER,
+                timeLimitTenths = 1100,
+                badge = "终极👑"
+            )
+            // Stages 10..49 — Progressive extended chapters with all 42..45 original pets & 14 rotating shift patterns
+            else -> {
+                val pets = when {
+                    lvl <= 19 -> 42
+                    else -> TOTAL_SPRITES // All 45 original pets!
+                }
+                val shift = extendedCycle[(lvl - 10) % extendedCycle.size]
+                // Smoothly tighten timer from 190s (Lv 10) down to 115s (Lv 49)
+                val sec = (190 - ((lvl - 10) * 75) / 39).coerceIn(115, 190)
+                val badge = if (lvl >= 35) "${shift.shortBadge}⚡" else shift.shortBadge
+                PetLinkStageSpec(
+                    level = lvl,
+                    rows = CLASSIC_ROWS,
+                    cols = CLASSIC_COLS,
+                    distinctPets = pets,
+                    shiftMode = shift,
+                    timeLimitTenths = sec * 10,
+                    badge = badge
+                )
+            }
         }
     }
 
     /**
-     * Exact original clear life reward: +1 when advancing to Lv 2..4, +2 when advancing to Lv 5..9.
+     * Clear life reward: +1 entering Lv 2..4, +2 entering Lv 5..50.
      */
     fun lifeRewardForAdvancingTo(nextLevel: Int): Int = if (nextLevel > 4) 2 else 1
 
     /**
-     * Exact original clear time bonus: Math.round((1800 - currentFrame) / 3)
-     * where currentFrame = elapsedSeconds * 12.
+     * Speed clear bonus: replicates original Math.round((1800 - currentFrame) / 3) scaled to stage timer.
      */
-    fun levelClearBonus(timeLeftTenths: Int): Int {
-        val elapsedTenths = (MAX_TIME_TENTHS - timeLeftTenths).coerceAtLeast(0)
-        val currentFrame = elapsedTenths * 1.2 // 12 frames/sec
-        val raw = ((1800.0 - currentFrame) / 3.0).roundToInt()
+    fun levelClearBonus(timeLeftTenths: Int, maxTimeTenths: Int = MAX_TIME_TENTHS): Int {
+        val elapsedTenths = (maxTimeTenths - timeLeftTenths).coerceAtLeast(0)
+        val scaledFrame = elapsedTenths * 1.2 * (MAX_TIME_TENTHS.toDouble() / maxTimeTenths.coerceAtLeast(100))
+        val raw = ((1800.0 - scaledFrame) / 3.0).roundToInt()
         return raw.coerceAtLeast(0)
     }
 
@@ -169,7 +224,6 @@ object PetLinkEngine {
         val pairs = total / 2
         val types = spec.distinctPets.coerceIn(4, TOTAL_SPRITES)
         val firstHalf = ArrayList<Int>(pairs)
-        // Guarantee all `types` distinct pets appear at least once, matching MainTimeline Frame 4 / Sprite 303 Frame 6
         for (i in 0 until minOf(types, pairs)) {
             firstHalf.add(i)
         }
@@ -189,13 +243,12 @@ object PetLinkEngine {
 
     fun createTutorialBoard(): PetLinkBoard {
         val cells = MutableList(16) { -1 }
-        // 3 easy pairs using classic iconic pets (panda, pink elephant, octopus)
         cells[0] = 13  // Panda
-        cells[3] = 13  // Panda (straight line)
+        cells[3] = 13
         cells[5] = 11  // Pink elephant
-        cells[10] = 11 // Pink elephant (1 turn)
+        cells[10] = 11
         cells[12] = 39 // Octopus
-        cells[15] = 39 // Octopus (outer channel / straight)
+        cells[15] = 39
         return PetLinkBoard(4, 4, cells)
     }
 
@@ -294,7 +347,7 @@ object PetLinkEngine {
     }
 
     /**
-     * Applies the exact post-match shift rule for stages 1..9.
+     * Applies the exact post-match shift rule for all 15 supported modes across stages 1..50.
      */
     fun applyShift(board: PetLinkBoard, mode: PetShiftMode): PetLinkBoard {
         if (mode == PetShiftMode.NONE) return board
@@ -302,112 +355,118 @@ object PetLinkEngine {
         val cols = board.cols
         val grid = Array(rows) { r -> IntArray(cols) { c -> board.cells[r * cols + c] } }
 
+        fun compactRowLeft(r: Int, fromC: Int = 0, toCExclusive: Int = cols) {
+            var write = fromC
+            for (c in fromC until toCExclusive) {
+                val v = grid[r][c]
+                if (v >= 0) {
+                    grid[r][c] = -1
+                    grid[r][write++] = v
+                }
+            }
+        }
+
+        fun compactRowRight(r: Int, fromC: Int = 0, toCExclusive: Int = cols) {
+            var write = toCExclusive - 1
+            for (c in toCExclusive - 1 downTo fromC) {
+                val v = grid[r][c]
+                if (v >= 0) {
+                    grid[r][c] = -1
+                    grid[r][write--] = v
+                }
+            }
+        }
+
+        fun compactColUp(c: Int, fromR: Int = 0, toRExclusive: Int = rows) {
+            var write = fromR
+            for (r in fromR until toRExclusive) {
+                val v = grid[r][c]
+                if (v >= 0) {
+                    grid[r][c] = -1
+                    grid[write++][c] = v
+                }
+            }
+        }
+
+        fun compactColDown(c: Int, fromR: Int = 0, toRExclusive: Int = rows) {
+            var write = toRExclusive - 1
+            for (r in toRExclusive - 1 downTo fromR) {
+                val v = grid[r][c]
+                if (v >= 0) {
+                    grid[r][c] = -1
+                    grid[write--][c] = v
+                }
+            }
+        }
+
+        val midR = rows / 2
+        val midC = cols / 2
+
         when (mode) {
             PetShiftMode.NONE -> Unit
 
-            PetShiftMode.SHIFT_LEFT -> {
-                for (r in 0 until rows) {
-                    var write = 0
-                    for (c in 0 until cols) {
-                        val v = grid[r][c]
-                        if (v >= 0) {
-                            grid[r][c] = -1
-                            grid[r][write++] = v
-                        }
-                    }
-                }
+            PetShiftMode.SHIFT_LEFT -> for (r in 0 until rows) compactRowLeft(r)
+
+            PetShiftMode.SHIFT_RIGHT -> for (r in 0 until rows) compactRowRight(r)
+
+            PetShiftMode.SHIFT_DOWN -> for (c in 0 until cols) compactColDown(c)
+
+            PetShiftMode.SHIFT_UP -> for (c in 0 until cols) compactColUp(c)
+
+            PetShiftMode.SPLIT_VERTICAL -> for (c in 0 until cols) {
+                compactColUp(c, 0, midR)
+                compactColDown(c, midR, rows)
             }
 
-            PetShiftMode.SHIFT_RIGHT -> {
-                for (r in 0 until rows) {
-                    var write = cols - 1
-                    for (c in cols - 1 downTo 0) {
-                        val v = grid[r][c]
-                        if (v >= 0) {
-                            grid[r][c] = -1
-                            grid[r][write--] = v
-                        }
-                    }
-                }
+            PetShiftMode.SPLIT_HORIZONTAL -> for (r in 0 until rows) {
+                compactRowLeft(r, 0, midC)
+                compactRowRight(r, midC, cols)
             }
 
-            PetShiftMode.SHIFT_DOWN -> {
+            PetShiftMode.GATHER_VERTICAL -> for (c in 0 until cols) {
+                compactColDown(c, 0, midR)
+                compactColUp(c, midR, rows)
+            }
+
+            PetShiftMode.GATHER_HORIZONTAL -> for (r in 0 until rows) {
+                compactRowRight(r, 0, midC)
+                compactRowLeft(r, midC, cols)
+            }
+
+            PetShiftMode.SPLIT_OUTWARD -> {
                 for (c in 0 until cols) {
-                    var write = rows - 1
-                    for (r in rows - 1 downTo 0) {
-                        val v = grid[r][c]
-                        if (v >= 0) {
-                            grid[r][c] = -1
-                            grid[write--][c] = v
-                        }
-                    }
+                    compactColUp(c, 0, midR)
+                    compactColDown(c, midR, rows)
                 }
-            }
-
-            PetShiftMode.SHIFT_UP -> {
-                for (c in 0 until cols) {
-                    var write = 0
-                    for (r in 0 until rows) {
-                        val v = grid[r][c]
-                        if (v >= 0) {
-                            grid[r][c] = -1
-                            grid[write++][c] = v
-                        }
-                    }
-                }
-            }
-
-            PetShiftMode.SPLIT_VERTICAL -> {
-                val mid = rows / 2 // rows 0..4 move UP, rows 5..9 move DOWN
-                for (c in 0 until cols) {
-                    var writeTop = 0
-                    for (r in 0 until mid) {
-                        val v = grid[r][c]
-                        if (v >= 0) {
-                            grid[r][c] = -1
-                            grid[writeTop++][c] = v
-                        }
-                    }
-                    var writeBot = rows - 1
-                    for (r in rows - 1 downTo mid) {
-                        val v = grid[r][c]
-                        if (v >= 0) {
-                            grid[r][c] = -1
-                            grid[writeBot--][c] = v
-                        }
-                    }
-                }
-            }
-
-            PetShiftMode.SPLIT_HORIZONTAL -> {
-                val mid = cols / 2 // cols 0..6 move LEFT, cols 7..13 move RIGHT
                 for (r in 0 until rows) {
-                    var writeL = 0
-                    for (c in 0 until mid) {
-                        val v = grid[r][c]
-                        if (v >= 0) {
-                            grid[r][c] = -1
-                            grid[r][writeL++] = v
-                        }
-                    }
-                    var writeR = cols - 1
-                    for (c in cols - 1 downTo mid) {
-                        val v = grid[r][c]
-                        if (v >= 0) {
-                            grid[r][c] = -1
-                            grid[r][writeR--] = v
-                        }
-                    }
+                    compactRowLeft(r, 0, midC)
+                    compactRowRight(r, midC, cols)
                 }
+            }
+
+            PetShiftMode.ALTERNATE_ROWS -> for (r in 0 until rows) {
+                if (r % 2 == 0) compactRowLeft(r) else compactRowRight(r)
+            }
+
+            PetShiftMode.ALTERNATE_COLS -> for (c in 0 until cols) {
+                if (c % 2 == 0) compactColDown(c) else compactColUp(c)
+            }
+
+            PetShiftMode.CORNER_TOP_LEFT -> {
+                for (r in 0 until rows) compactRowLeft(r)
+                for (c in 0 until cols) compactColUp(c)
+            }
+
+            PetShiftMode.CORNER_BOTTOM_RIGHT -> {
+                for (r in 0 until rows) compactRowRight(r)
+                for (c in 0 until cols) compactColDown(c)
             }
 
             PetShiftMode.GATHER_CENTER -> {
-                // Exact replication of original SWF to_center() recursive convergence loop:
-                // Pull rows toward center (rows 4 & 5) and cols toward center (cols 6 & 7) until settled.
-                val midRowTop = rows / 2 - 1 // 4
-                val midRowBot = rows / 2     // 5
-                val midColLeft = cols / 2 - 1 // 6
-                val midColRight = cols / 2    // 7
+                val midRowTop = rows / 2 - 1
+                val midRowBot = rows / 2
+                val midColLeft = cols / 2 - 1
+                val midColRight = cols / 2
                 var changed = true
                 var guard = 0
                 while (changed && guard < 32) {
@@ -481,8 +540,9 @@ object PetLinkEngine {
             val parts = payload.split("|")
             if (parts.size < 8 || parts[0] != "v1") return null
             val level = parts[1].toInt().coerceIn(1, TOTAL_LEVELS)
+            val maxT = stageSpecFor(level).timeLimitTenths
             val score = parts[2].toInt().coerceAtLeast(0)
-            val timeLeftTenths = parts[3].toInt().coerceIn(1, MAX_TIME_TENTHS)
+            val timeLeftTenths = parts[3].toInt().coerceIn(1, maxT)
             val lives = parts[4].toInt().coerceAtLeast(0)
             val rows = parts[5].toInt()
             val cols = parts[6].toInt()
@@ -497,12 +557,6 @@ object PetLinkEngine {
     }
 }
 
-/**
- * Dedicated low-latency SoundPool player using the exact original 4399 SWF audio assets:
- * - click.wav (tile select)
- * - match.mp3 (pair eliminated)
- * - clear.mp3 (stage clear / victory fanfare)
- */
 private class PetLinkAudioPlayer(private val context: Context) {
     private val soundPool: SoundPool = SoundPool.Builder()
         .setMaxStreams(6)
@@ -519,11 +573,8 @@ private class PetLinkAudioPlayer(private val context: Context) {
     private val clearId: Int = loadAssetSound("games/petlink/sounds/clear.mp3", "petlink_clear.mp3")
 
     private fun loadAssetSound(assetPath: String, cacheName: String): Int {
-        // Prefer direct AssetFileDescriptor; fall back to cache extraction if APK compressed the entry.
         return runCatching {
-            context.assets.openFd(assetPath).use { afd ->
-                soundPool.load(afd, 1)
-            }
+            context.assets.openFd(assetPath).use { afd -> soundPool.load(afd, 1) }
         }.getOrElse {
             runCatching {
                 val outFile = File(context.cacheDir, cacheName)
@@ -595,14 +646,15 @@ fun PetLink25GameScreen(
     }
 
     val initSnap = remember {
+        val initMaxT = PetLinkEngine.stageSpecFor(latestStage).timeLimitTenths
         when {
             isTutorial -> PetLinkSnapshot(1, 0, PetLinkEngine.MAX_TIME_TENTHS, PetLinkEngine.INITIAL_LIVES, PetLinkEngine.createTutorialBoard())
             savedSnap != null && resumePolicy == ResumePolicy.AUTO_RESUME ->
                 PetLinkEngine.parseSnapshot(savedSnap.payload)
-                    ?: PetLinkSnapshot(latestStage, 0, PetLinkEngine.MAX_TIME_TENTHS, PetLinkEngine.INITIAL_LIVES, PetLinkEngine.createBoard(latestStage))
+                    ?: PetLinkSnapshot(latestStage, 0, initMaxT, PetLinkEngine.INITIAL_LIVES, PetLinkEngine.createBoard(latestStage))
             else -> {
                 if (resumePolicy == ResumePolicy.ALWAYS_NEW) storage.clearSnapshot(gameId)
-                PetLinkSnapshot(latestStage, 0, PetLinkEngine.MAX_TIME_TENTHS, PetLinkEngine.INITIAL_LIVES, PetLinkEngine.createBoard(latestStage))
+                PetLinkSnapshot(latestStage, 0, initMaxT, PetLinkEngine.INITIAL_LIVES, PetLinkEngine.createBoard(latestStage))
             }
         }
     }
@@ -642,7 +694,7 @@ fun PetLink25GameScreen(
         if (isTutorial || PetLinkEngine.isCleared(b) || showGameOver) return
         val leftPairs = PetLinkEngine.remainingPairs(b)
         val sec = (tTenths + 9) / 10
-        val summary = "第 $lvl/9 关(${PetLinkEngine.stageSpecFor(lvl).shiftMode.shortBadge}) · 剩 $leftPairs 对 · ${sec}s · ${sc}分"
+        val summary = "第 $lvl/${PetLinkEngine.TOTAL_LEVELS} 关(${PetLinkEngine.stageSpecFor(lvl).shiftMode.shortBadge}) · 剩 $leftPairs 对 · ${sec}s · ${sc}分"
         storage.saveSnapshot(
             gameId = gameId,
             summary = summary,
@@ -665,7 +717,6 @@ fun PetLink25GameScreen(
         label = "petLinkSelScale"
     )
 
-    // Clear connector beam after 240ms
     LaunchedEffect(activeBeam) {
         if (activeBeam != null) {
             delay(240)
@@ -673,7 +724,6 @@ fun PetLink25GameScreen(
         }
     }
 
-    // Authentic 200-second countdown timer (0.1s precision for smooth 4399 progress bar)
     LaunchedEffect(stage, isTutorial, isPaused, showWin, showAllClear, showGameOver, pendingResume, showRules, showLevelPicker) {
         val running = !isTutorial && !isPaused && !showWin && !showAllClear && !showGameOver &&
             pendingResume == null && !showRules && !showLevelPicker
@@ -693,11 +743,12 @@ fun PetLink25GameScreen(
 
     fun startStage(lvl: Int, keepScore: Boolean = false, keepLives: Boolean = false) {
         val safeLvl = lvl.coerceIn(1, PetLinkEngine.TOTAL_LEVELS)
+        val spec = PetLinkEngine.stageSpecFor(safeLvl)
         isTutorial = false
         stage = safeLvl
         if (!keepScore) score = 0
         if (!keepLives) lives = PetLinkEngine.INITIAL_LIVES
-        timeLeftTenths = PetLinkEngine.MAX_TIME_TENTHS
+        timeLeftTenths = spec.timeLimitTenths
         board = PetLinkEngine.createBoard(safeLvl)
         selectedIdx = null
         hintPair = null
@@ -780,7 +831,6 @@ fun PetLink25GameScreen(
             return
         }
 
-        // Valid match!
         activeBeam = path
         hintPair = null
         selectedIdx = null
@@ -796,10 +846,9 @@ fun PetLink25GameScreen(
         score += PetLinkEngine.MATCH_SCORE
         if (!isTutorial) {
             timeLeftTenths = (timeLeftTenths + PetLinkEngine.MATCH_TIME_BONUS_TENTHS)
-                .coerceAtMost(PetLinkEngine.MAX_TIME_TENTHS)
+                .coerceAtMost(stageSpec.timeLimitTenths)
         }
 
-        // Compute burst coordinates matching current visual orientation
         fun normalizedCoord(cellIdx: Int): Pair<Float, Float> {
             val lr = cellIdx / board.cols
             val lc = cellIdx % board.cols
@@ -835,7 +884,7 @@ fun PetLink25GameScreen(
                 storage.markTutorialDone(gameId)
                 showWin = true
             } else {
-                val bonus = PetLinkEngine.levelClearBonus(timeLeftTenths)
+                val bonus = PetLinkEngine.levelClearBonus(timeLeftTenths, stageSpec.timeLimitTenths)
                 lastClearBonus = bonus
                 score += bonus
                 if (score > bestScore) {
@@ -858,7 +907,6 @@ fun PetLink25GameScreen(
 
         petAudio.playMatch(audio.soundEnabled)
 
-        // Authentic deadlock auto-shuffle check (consumes 1 life; Game Over if 0)
         if (!isTutorial && PetLinkEngine.findHintPair(nextBoard) == null) {
             if (lives > 0) {
                 lives--
@@ -878,11 +926,10 @@ fun PetLink25GameScreen(
         persistProgressSnapshot(stage, score, timeLeftTenths, lives, nextBoard)
     }
 
-    val secLeft = (timeLeftTenths + 9) / 10
     val statusSubtitle = if (isTutorial) {
         "原版素材互动教学"
     } else {
-        "第 $stage/9 关·${stageSpec.shiftMode.shortBadge} · ❤️$lives · ${score}分"
+        "第 $stage/${PetLinkEngine.TOTAL_LEVELS} 关·${stageSpec.shiftMode.shortBadge} · ❤️$lives · ${score}分"
     }
 
     val tutBanner = if (isTutorial && !showWin) {
@@ -917,8 +964,6 @@ fun PetLink25GameScreen(
             }
         }
     ) { windowInfo ->
-        // Portrait phone automatically transposes 14×10 -> 10×14 so tiles are 40% bigger & thumb-friendly!
-        // Tablet (OPPO Pad Air 6 7:5 = 1.4:1) & Landscape keep exact classic 14×10 = 1.4:1!
         val usePortraitTransposed = !isTutorial && !windowInfo.isLandscape && !windowInfo.isTablet && !forceClassicOrientation
         val dispCols = if (usePortraitTransposed) board.rows else board.cols
         val dispRows = if (usePortraitTransposed) board.cols else board.rows
@@ -931,20 +976,20 @@ fun PetLink25GameScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Authentic 4399 top countdown energy bar + compact HUD strip
                     if (!isTutorial) {
                         PetLinkTimerHudBar(
                             stage = stage,
+                            totalLevels = PetLinkEngine.TOTAL_LEVELS,
                             shiftLabel = stageSpec.shiftMode.label,
                             remainingPairs = PetLinkEngine.remainingPairs(board),
                             timeLeftTenths = timeLeftTenths,
+                            maxTimeTenths = stageSpec.timeLimitTenths,
                             lives = lives,
                             score = score,
                             isPaused = isPaused
                         )
                     }
 
-                    // Maximized playfield board with 0.32-cell outer channel margin for clean border beams
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -961,14 +1006,9 @@ fun PetLink25GameScreen(
                                     .fillMaxSize()
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(Color(0xFF0A0D14))
-                                    .border(
-                                        width = 1.5.dp,
-                                        color = Color(0xFF334155),
-                                        shape = RoundedCornerShape(12.dp)
-                                    )
+                                    .border(1.5.dp, Color(0xFF334155), RoundedCornerShape(12.dp))
                             ) {
                                 if (isPaused) {
-                                    // Authentic pause screen hiding tiles so player cannot peek while paused
                                     Column(
                                         modifier = Modifier
                                             .fillMaxSize()
@@ -1049,7 +1089,7 @@ fun PetLink25GameScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         ErgonomicActionButton(
-                            text = "☰ 选关(第${stage}/9关·最高${bestScore}分)",
+                            text = "☰ 选关(第${stage}/${PetLinkEngine.TOTAL_LEVELS}关·最高${bestScore}分)",
                             palette = palette,
                             windowInfo = windowInfo,
                             modifier = Modifier.weight(1f),
@@ -1100,7 +1140,7 @@ fun PetLink25GameScreen(
 
     if (showLevelPicker) {
         SharedLevelPickerSheet(
-            title = "宠物连连看 2.5（经典 9 关）",
+            title = "宠物连连看 2.5（精选 50 关）",
             currentPlayingLevel = stage,
             latestProgressLevel = latestStage,
             clearedLevels = clearedStages,
@@ -1120,9 +1160,9 @@ fun PetLink25GameScreen(
             emoji = if (isTutorial) "🎓" else "🎉",
             title = if (isTutorial) "宠物连连看教学通关！" else "第 $stage 关完美过关！",
             message = if (isTutorial) {
-                "原版画风与音效就位！即将进入经典 9 关挑战，每关都有不同的消除移动规则！"
+                "原版画风与音效就位！即将进入 50 关超长挑战（前 9 关经典复刻 + 41 关花样大师）！"
             } else {
-                "速度时间奖：+$lastClearBonus 分\n当前累计总分：$score 分\n下一关奖励：❤️ +$lifeReward 次生命\n第 $nextLevel 关规则：${nextSpec.distinctPets}种宠物 · ${nextSpec.shiftMode.label}"
+                "速度时间奖：+$lastClearBonus 分\n当前累计总分：$score 分\n下一关奖励：❤️ +$lifeReward 次生命\n第 $nextLevel 关：${nextSpec.distinctPets}种宠物 · ${nextSpec.shiftMode.label} · ${nextSpec.timeLimitTenths / 10}秒"
             },
             primaryLabel = if (isTutorial) "开始第 $latestStage 关 →" else "进入第 $nextLevel 关 →",
             palette = palette,
@@ -1140,8 +1180,8 @@ fun PetLink25GameScreen(
     if (showAllClear) {
         SharedGameResultDialog(
             emoji = "🏆",
-            title = "全部 9 关大满贯通关！",
-            message = "太强啦！你已征服经典 4399 宠物连连看 2.5 全部 9 关！\n本关速度奖：+$lastClearBonus 分\n最终总分：$score 分（历史最高：$bestScore 分）",
+            title = "全部 50 关大满贯通关！",
+            message = "传奇诞生！你已征服《宠物连连看 2.5》全部 50 关！\n本关速度奖：+$lastClearBonus 分\n最终总分：$score 分（历史最高：$bestScore 分）",
             primaryLabel = "从第 1 关再战一轮",
             secondaryLabel = "自由选关",
             palette = palette,
@@ -1173,14 +1213,16 @@ fun PetLink25GameScreen(
 @Composable
 private fun PetLinkTimerHudBar(
     stage: Int,
+    totalLevels: Int,
     shiftLabel: String,
     remainingPairs: Int,
     timeLeftTenths: Int,
+    maxTimeTenths: Int,
     lives: Int,
     score: Int,
     isPaused: Boolean
 ) {
-    val fraction = (timeLeftTenths.toFloat() / PetLinkEngine.MAX_TIME_TENTHS).coerceIn(0f, 1f)
+    val fraction = (timeLeftTenths.toFloat() / maxTimeTenths.coerceAtLeast(10)).coerceIn(0f, 1f)
     val secLeft = (timeLeftTenths + 9) / 10
     val barColor = when {
         fraction > 0.45f -> Color(0xFF4ADE80)
@@ -1203,7 +1245,7 @@ private fun PetLinkTimerHudBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "第$stage/9关 · $shiftLabel",
+                text = "第$stage/${totalLevels}关 · $shiftLabel",
                 color = Color(0xFFBEF264),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
@@ -1222,7 +1264,6 @@ private fun PetLinkTimerHudBar(
             )
         }
 
-        // Classic 4399 shrinking green/amber/red time bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1235,11 +1276,7 @@ private fun PetLinkTimerHudBar(
                     .fillMaxHeight()
                     .fillMaxWidth(fraction)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(barColor.copy(alpha = 0.85f), barColor)
-                        )
-                    )
+                    .background(Brush.horizontalGradient(listOf(barColor.copy(alpha = 0.85f), barColor)))
             )
         }
     }
@@ -1258,7 +1295,6 @@ private fun PetLinkBoardGrid(
     activeBeam: List<Pair<Int, Int>>?,
     onTileClick: (Int) -> Unit
 ) {
-    // Map display (dr, dc) -> logical cell index
     fun logicalIndex(dr: Int, dc: Int): Int {
         return if (transposed) {
             val lr = board.rows - 1 - dc
@@ -1269,7 +1305,6 @@ private fun PetLinkBoardGrid(
         }
     }
 
-    // Reserve a thin outer border channel (~5% of min dim) so 2-turn outer-edge paths render visibly around all 4 sides
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1307,7 +1342,6 @@ private fun PetLinkBoardGrid(
                                     }
                                     .clip(RoundedCornerShape(4.dp))
                                     .background(Color(0xFFF8FAFC))
-                                    // Authentic 3D beveled classic pet-link tile border + high-contrast selection frame
                                     .border(
                                         width = when {
                                             isSel -> 2.4.dp
@@ -1335,17 +1369,9 @@ private fun PetLinkBoardGrid(
                                     )
                                 }
                                 if (isSel) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(Color(0x28FF2E63))
-                                    )
+                                    Box(modifier = Modifier.fillMaxSize().background(Color(0x28FF2E63)))
                                 } else if (isHint) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(Color(0x38FDE047))
-                                    )
+                                    Box(modifier = Modifier.fillMaxSize().background(Color(0x38FDE047)))
                                 }
                             }
                         }
@@ -1354,7 +1380,6 @@ private fun PetLinkBoardGrid(
             }
         }
 
-        // Authentic glowing lightning connector beam across padded 12×16 coordinates
         val beam = activeBeam
         if (beam != null && beam.size >= 2) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -1381,17 +1406,8 @@ private fun PetLinkBoardGrid(
                         lineTo(pk.x, pk.y)
                     }
                 }
-                // Outer electric cyan glow + inner bright yellow core (classic 4399 lightning bolt feel)
-                drawPath(
-                    path = path,
-                    color = Color(0xAA22D3EE),
-                    style = Stroke(width = 12f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                )
-                drawPath(
-                    path = path,
-                    color = Color(0xFFFEF08A),
-                    style = Stroke(width = 5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                )
+                drawPath(path, Color(0xAA22D3EE), style = Stroke(width = 12f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(path, Color(0xFFFEF08A), style = Stroke(width = 5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
         }
     }

@@ -21,8 +21,8 @@ android {
     applicationId = "com.watersort.game"
     minSdk = 24
     targetSdk = 36
-    versionCode = 16
-    versionName = "3.1.0"
+    versionCode = 17
+    versionName = "3.2.0"
   }
 
   signingConfigs {

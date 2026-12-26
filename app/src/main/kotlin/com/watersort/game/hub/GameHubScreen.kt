@@ -550,14 +550,14 @@ private fun resolveCardBadge(
     }
     val label = when (game.id) {
         MiniGameCatalog.ID_PET_LINK -> {
-            val latest = collectionStorage.getLatestProgressStage(game.id, 1).coerceIn(1, 9)
+            val latest = collectionStorage.getLatestProgressStage(game.id, 1).coerceIn(1, 50)
             val cleared = collectionStorage.getClearedStages(game.id).size
             val best = collectionStorage.getBestScore(game.id)
             when {
-                !collectionStorage.isTutorialDone(game.id) && cleared == 0 && best == 0 -> "原版9关 · 含互动教学"
-                cleared > 0 && best > 0 -> "已通 $cleared/9 关 · 最高 $best"
-                best > 0 -> "第 $latest/9 关 · 最高 $best"
-                else -> "第 $latest/9 关 · 随时存档"
+                !collectionStorage.isTutorialDone(game.id) && cleared == 0 && best == 0 -> "原版50关 · 含互动教学"
+                cleared > 0 && best > 0 -> "已通 $cleared/50 关 · 最高 $best"
+                best > 0 -> "第 $latest/50 关 · 最高 $best"
+                else -> "第 $latest/50 关 · 随时存档"
             }
         }
 

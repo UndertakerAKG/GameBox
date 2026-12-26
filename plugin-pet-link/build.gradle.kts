@@ -115,8 +115,8 @@ tasks.register("packagePlugin") {
       {
         "id": "pet_link_25_native",
         "title": "宠物连连看 2.5",
-        "subtitle": "原生插件 · 4399全原版素材 · 9关可存档",
-        "version": "1.0.0",
+        "subtitle": "原生插件 · 4399全原版素材 · 50关可存档",
+        "version": "1.1.0",
         "iconEmoji": "🐾",
         "category": "puzzle",
         "runtimeType": "native_dex",
@@ -128,7 +128,7 @@ tasks.register("packagePlugin") {
         "rules": [
           { "icon": "🐾", "title": "100% 原版宠物与音效", "description": "内置 4399 原版全部 45 张无损卡通宠物图块与原声点击、消除、通关音效，纯原生零 WebView！" },
           { "icon": "⚡", "title": "10×14 经典两折连消", "description": "每局 140 只宠物（70 对），两折以内连线消除，+10 分并恢复 +3 秒倒计时！" },
-          { "icon": "🧭", "title": "完整 9 关移位规则", "description": "第 1~2 关静止（30/35 种），第 3 关上下分离，第 4 关左右分离，第 5~8 关左/下/上/右移，第 9 关向心聚拢！" },
+          { "icon": "🧭", "title": "50 关超丰富花样移位", "description": "第 1~9 关 100% 还原原版经典移位；第 10~50 关解锁全 45 只宠物 + 上下/左右聚中、四角扩散、交错横/纵移、左上/右下收拢与极速挑战！" },
           { "icon": "💾", "title": "自动存档与自由选关", "description": "每步自动保存残局进度（关卡、剩余宠物、倒计时、生命与得分），支持弹窗续玩与自由选关。" }
         ],
         "tips": [
@@ -138,7 +138,7 @@ tasks.register("packagePlugin") {
       }
     """.trimIndent()
 
-    val pluginOutFile = layout.buildDirectory.file("outputs/plugin/PetLink25-v1.0.0.gbplugin").get().asFile
+    val pluginOutFile = layout.buildDirectory.file("outputs/plugin/PetLink25-v1.1.0.gbplugin").get().asFile
     pluginOutFile.parentFile.mkdirs()
 
     ZipOutputStream(pluginOutFile.outputStream()).use { zos ->
@@ -163,12 +163,12 @@ tasks.register("packagePlugin") {
     }
 
     // Copy to Online Plugin Store packages directory
-    val repoPackageDest = File(rootProject.projectDir, "plugins/packages/PetLink25-v1.0.0.gbplugin")
+    val repoPackageDest = File(rootProject.projectDir, "plugins/packages/PetLink25-v1.1.0.gbplugin")
     repoPackageDest.parentFile.mkdirs()
     pluginOutFile.copyTo(repoPackageDest, overwrite = true)
 
     // Copy to external folder for direct user transfer / file-picker import
-    val externalDest = File(rootProject.projectDir.parentFile, "原生游戏插件/宠物连连看2.5-PetLink25-v1.0.0.gbplugin")
+    val externalDest = File(rootProject.projectDir.parentFile, "原生游戏插件/宠物连连看2.5-PetLink25-v1.1.0.gbplugin")
     externalDest.parentFile.mkdirs()
     pluginOutFile.copyTo(externalDest, overwrite = true)
 
