@@ -35,3 +35,4 @@ rootProject.name = "Water Sort"
 include(":app")
 include(":plugin-api")
 include(":plugin-space-shooter")
+include(":plugin-pet-link")
