@@ -4,18 +4,12 @@ package com.watersort.game.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
@@ -34,14 +28,6 @@ import platform.Foundation.create
 import platform.Foundation.dataWithContentsOfFile
 import platform.UIKit.UIImpactFeedbackGenerator
 import platform.UIKit.UIImpactFeedbackStyle
-import platform.WebKit.WKScriptMessage
-import platform.WebKit.WKScriptMessageHandlerProtocol
-import platform.WebKit.WKUserContentController
-import platform.WebKit.WKUserScript
-import platform.WebKit.WKUserScriptInjectionTime
-import platform.WebKit.WKWebView
-import platform.WebKit.WKWebViewConfiguration
-import platform.darwin.NSObject
 import platform.posix.memcpy
 import kotlin.math.sqrt
 
@@ -302,138 +288,58 @@ actual fun monotonicTimeMillis(): Long =
 actual fun currentSystemNanoSeed(): Long =
     (NSProcessInfo.processInfo.systemUptime * 1_000_000_000.0).toLong()
 
-private class StarwatchIosMessageHandler(
-    private val saveNativeJson: (String, String) -> Unit,
-    private val onSyncHubProgress: (Int, Int, Int, Boolean) -> Unit
-) : NSObject(), WKScriptMessageHandlerProtocol {
-    override fun userContentController(
-        userContentController: WKUserContentController,
-        didReceiveScriptMessage: WKScriptMessage
-    ) {
-        val body = didReceiveScriptMessage.body as? Map<*, *> ?: return
-        when (body["type"] as? String) {
-            "saveNativeJson" -> {
-                val key = body["key"] as? String ?: return
-                val json = body["json"] as? String ?: return
-                if (json.length <= 256 * 1024) saveNativeJson(key, json)
+actual class BundledBgmPlayer actual constructor() {
+    private var player: AVAudioPlayer? = null
+    private var currentPath: String? = null
+
+    actual fun play(relativePath: String, volume: Float, loop: Boolean, restart: Boolean) {
+        val vol = volume.coerceIn(0f, 1f)
+        if (!restart && currentPath == relativePath && player != null) {
+            runCatching {
+                player?.numberOfLoops = if (loop) -1L else 0L
+                player?.volume = vol
+                if (player?.playing == false) player?.play()
             }
-            "syncHubProgress" -> {
-                val totalStars = (body["totalStars"] as? Number)?.toInt() ?: 0
-                val clearedLevels = (body["clearedLevels"] as? Number)?.toInt() ?: 0
-                val endlessBest = (body["endlessBest"] as? Number)?.toInt() ?: 0
-                val tutorialDone = (body["tutorialDone"] as? Boolean) ?: false
-                onSyncHubProgress(totalStars, clearedLevels, endlessBest, tutorialDone)
-            }
+            return
         }
-    }
-}
-
-private fun escapeJsString(raw: String): String = raw
-    .replace("\\", "\\\\")
-    .replace("\"", "\\\"")
-    .replace("\n", "\\n")
-    .replace("\r", "")
-
-@Composable
-actual fun StarwatchPlatformWebView(
-    controlSizeId: String,
-    restartNonce: Int,
-    loadNativeJson: (key: String) -> String,
-    saveNativeJson: (key: String, json: String) -> Unit,
-    onSyncHubProgress: (totalStars: Int, clearedLevels: Int, endlessBest: Int, tutorialDone: Boolean) -> Unit,
-    modifier: Modifier
-) {
-    var webViewRef by remember { mutableStateOf<WKWebView?>(null) }
-
-    LaunchedEffect(restartNonce) {
-        if (restartNonce > 0) {
-            webViewRef?.evaluateJavaScript(
-                "if (typeof window.onGameBoxRestart === 'function') { window.onGameBoxRestart(); }",
-                completionHandler = null
-            )
+        stop()
+        val fullPath = resolveIosBundleFilePath(relativePath) ?: return
+        runCatching {
+            AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryAmbient, null)
+            val url = NSURL.fileURLWithPath(fullPath)
+            val p = AVAudioPlayer(contentsOfURL = url, error = null)
+            p.numberOfLoops = if (loop) -1L else 0L
+            p.volume = vol
+            p.prepareToPlay()
+            p.play()
+            player = p
+            currentPath = relativePath
         }
     }
 
-    LaunchedEffect(controlSizeId) {
-        webViewRef?.evaluateJavaScript(
-            "if (typeof window.onGameBoxConfigChanged === 'function') { window.onGameBoxConfigChanged({ controlSize: '$controlSizeId' }); }",
-            completionHandler = null
-        )
+    actual fun setVolume(volume: Float) {
+        runCatching { player?.volume = volume.coerceIn(0f, 1f) }
     }
 
-    val preloadedKeys = listOf(
-        "starwatch_save_v1",
-        "starwatch_save_v2",
-        "starwatch_progress",
-        "starwatch_state",
-        "save",
-        "state"
-    )
-    val initialStoreEntries = preloadedKeys.mapNotNull { key ->
-        val v = loadNativeJson(key)
-        if (v.isNotEmpty()) "\"${escapeJsString(key)}\":\"${escapeJsString(v)}\"" else null
-    }.joinToString(",")
+    actual fun setLooping(loop: Boolean) {
+        runCatching { player?.numberOfLoops = if (loop) -1L else 0L }
+    }
 
-    UIKitView(
-        modifier = modifier,
-        factory = {
-            val contentController = WKUserContentController()
-            val handler = StarwatchIosMessageHandler(saveNativeJson, onSyncHubProgress)
-            contentController.addScriptMessageHandler(handler, name = "gameboxBridge")
+    actual fun pause() {
+        runCatching { if (player?.playing == true) player?.pause() }
+    }
 
-            val bridgeJs = """
-                (function() {
-                  var _cache = { $initialStoreEntries };
-                  var _size = "$controlSizeId";
-                  window.GameBoxBridge = {
-                    loadNativeJson: function(key) {
-                      return _cache[String(key)] || "";
-                    },
-                    saveNativeJson: function(key, json) {
-                      var k = String(key);
-                      var v = String(json || "");
-                      _cache[k] = v;
-                      try { window.webkit.messageHandlers.gameboxBridge.postMessage({ type: "saveNativeJson", key: k, json: v }); } catch(e) {}
-                    },
-                    syncHubProgress: function(totalStars, clearedLevels, endlessBest, tutorialDone) {
-                      try {
-                        window.webkit.messageHandlers.gameboxBridge.postMessage({
-                          type: "syncHubProgress",
-                          totalStars: Number(totalStars) || 0,
-                          clearedLevels: Number(clearedLevels) || 0,
-                          endlessBest: Number(endlessBest) || 0,
-                          tutorialDone: Boolean(tutorialDone)
-                        });
-                      } catch(e) {}
-                    },
-                    getControlSize: function() { return _size; }
-                  };
-                })();
-            """.trimIndent()
-            contentController.addUserScript(
-                WKUserScript(
-                    source = bridgeJs,
-                    injectionTime = WKUserScriptInjectionTime.WKUserScriptInjectionTimeAtDocumentStart,
-                    forMainFrameOnly = true
-                )
-            )
+    actual fun resume() {
+        runCatching { if (player?.playing == false) player?.play() }
+    }
 
-            val cfg = WKWebViewConfiguration().apply {
-                userContentController = contentController
-                allowsInlineMediaPlayback = true
-                mediaTypesRequiringUserActionForPlayback = 0uL
-            }
-            val webView = WKWebView(frame = platform.CoreGraphics.CGRectMake(0.0, 0.0, 0.0, 0.0), configuration = cfg)
-            webView.opaque = false
+    actual fun isPlaying(): Boolean = runCatching { player?.playing == true }.getOrDefault(false)
 
-            val indexPath = resolveIosBundleFilePath("games/starwatch/index.html")
-            if (indexPath != null) {
-                val fileUrl = NSURL.fileURLWithPath(indexPath)
-                val dirUrl = fileUrl.URLByDeletingLastPathComponent ?: fileUrl
-                webView.loadFileURL(fileUrl, allowingReadAccessToURL = dirUrl)
-            }
-            webViewRef = webView
-            webView
-        }
-    )
+    actual fun stop() {
+        runCatching { player?.stop() }
+        player = null
+        currentPath = null
+    }
+
+    actual fun release() = stop()
 }

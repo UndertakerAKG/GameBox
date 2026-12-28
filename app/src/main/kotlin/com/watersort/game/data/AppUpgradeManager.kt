@@ -3,6 +3,7 @@ package com.watersort.game.data
 import android.content.Context
 import com.watersort.game.BuildConfig
 import com.watersort.game.hub.MiniGameCatalog
+import com.watersort.game.importer.GamePackageManager
 
 /**
  * Handles seamless overwrite-install upgrades without losing any player data:
@@ -22,6 +23,10 @@ object AppUpgradeManager {
         val storage = CollectionStorage(context)
         val currentVersion = BuildConfig.VERSION_CODE
         val prevVersion = storage.lastInstalledVersionCode
+
+        // Clean up any stale imported copies of games that are now natively built-in
+        // (e.g. old HTML5 Starwatch or PetLink25 plugin copies) without touching saved progress.
+        runCatching { GamePackageManager(context).pruneBuiltInDuplicates() }
 
         if (prevVersion == currentVersion) {
             return UpgradeReport(upgraded = false, fromVersion = prevVersion, toVersion = currentVersion)

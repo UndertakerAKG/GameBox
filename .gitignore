@@ -29,3 +29,5 @@ harmonyos/.hvigor/
 harmonyos/oh_modules/
 iosApp/GameBox.xcodeproj/
 iosApp/iosApp/Assets.xcassets/
+
+iosApp/outputs/

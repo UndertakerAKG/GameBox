@@ -3,6 +3,7 @@ package com.watersort.game.importer
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.watersort.game.hub.MiniGameCatalog
 import com.watersort.game.plugin.PluginApiConstants
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -96,6 +97,20 @@ class GamePackageManager(private val rootDir: File) {
         if (!dir.exists()) return false
         dir.walkBottomUp().forEach { runCatching { it.setWritable(true) } }
         return dir.deleteRecursively()
+    }
+
+    /**
+     * Removes any previously imported copy of a game that is now natively built into the App
+     * (without touching `CollectionStorage`, so 100% of player progress is preserved).
+     */
+    fun pruneBuiltInDuplicates(): Int {
+        var removed = 0
+        for (record in listImportedGames()) {
+            if (builtInGameIdFor(record.id, record.title) != null) {
+                if (deleteGame(record.id)) removed++
+            }
+        }
+        return removed
     }
 
     /**
@@ -201,6 +216,10 @@ class GamePackageManager(private val rootDir: File) {
             packageSizeBytes = bytes.size.toLong()
         )
 
+        if (builtInGameIdFor(finalRecord.id, finalRecord.title) != null) {
+            return GameImportResult.Failure("「${finalRecord.title}」已原生内置在游戏盒子中，无需重复导入，返回大厅即可直接游玩！")
+        }
+
         val targetDir = gameDir(finalRecord.id)
         val isUpdate = targetDir.exists()
         val stagingDir = File(rootDir, "_tmp_${System.nanoTime()}")
@@ -288,6 +307,9 @@ class GamePackageManager(private val rootDir: File) {
                 }
 
                 val finalNative = parsedNative.copy(runtimeType = GameRuntimeType.NATIVE_DEX)
+                if (builtInGameIdFor(finalNative.id, finalNative.title) != null) {
+                    return GameImportResult.Failure("「${finalNative.title}」已原生内置在游戏盒子中，无需重复导入，返回大厅即可直接游玩！")
+                }
                 File(stagingDir, META_FILE_NAME).writeText(
                     SimpleJsonCodec.serializeRecord(finalNative),
                     StandardCharsets.UTF_8
@@ -341,6 +363,10 @@ class GamePackageManager(private val rootDir: File) {
                     importedAtMs = System.currentTimeMillis(),
                     packageSizeBytes = totalBytes
                 )
+            }
+
+            if (builtInGameIdFor(parsedRecord.id, parsedRecord.title) != null) {
+                return GameImportResult.Failure("「${parsedRecord.title}」已原生内置在游戏盒子中，无需重复导入，返回大厅即可直接游玩！")
             }
 
             // Ensure declared entry file actually exists inside stagingDir
@@ -491,6 +517,31 @@ class GamePackageManager(private val rootDir: File) {
         const val VIRTUAL_ORIGIN = "https://$VIRTUAL_HOST/"
         const val MAX_PACKAGE_BYTES = 50L * 1024L * 1024L // 50 MB
         const val MAX_ZIP_ENTRIES = 500
+
+        /**
+         * Returns the built-in [MiniGameCatalog] game ID if the given plugin/import ID or title
+         * corresponds to a game that is already natively built into the current App, preventing
+         * duplicate downloads or duplicate Hub cards.
+         */
+        fun builtInGameIdFor(rawId: String, title: String? = null): String? {
+            val normalizedId = rawId.trim().lowercase(Locale.ROOT).removePrefix(ImportedGameRecord.ID_PREFIX)
+            val normalizedTitle = title?.trim()?.lowercase(Locale.ROOT).orEmpty()
+            return when {
+                normalizedId == "starwatch" ||
+                    normalizedId == "starwatch_td" ||
+                    normalizedId.startsWith("starwatch_") ||
+                    normalizedId.contains("astral_bastion") ||
+                    normalizedTitle.contains("星界守望") -> MiniGameCatalog.ID_STARWATCH
+
+                normalizedId == "pet_link_25" ||
+                    normalizedId == "pet_link_25_native" ||
+                    normalizedId == "petlink" ||
+                    normalizedId == "petlink25" ||
+                    normalizedTitle.contains("宠物连连看") -> MiniGameCatalog.ID_PET_LINK
+
+                else -> null
+            }
+        }
 
         fun guessMimeType(fileName: String): String {
             return when (fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)) {

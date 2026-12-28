@@ -23,8 +23,10 @@ Pop-Location
 if ($ec -ne 0) { throw "hvigor assembleHap failed with exit code $ec" }
 
 $hap = Get-ChildItem "$stage\entry\build" -Recurse -Filter '*.hap' | Select-Object -First 1
+$appJson = Get-Content -Raw -Encoding UTF8 (Join-Path $scriptDir 'AppScope\app.json5')
+$ver = if ($appJson -match '"versionName"\s*:\s*"([^"]+)"') { $Matches[1] } else { '3.4.0' }
 $outDir = Join-Path $scriptDir 'outputs'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-$outFile = Join-Path $outDir 'GameBox-3.2.0-HarmonyOS-unsigned.hap'
+$outFile = Join-Path $outDir "GameBox-$ver-HarmonyOS-unsigned.hap"
 Copy-Item $hap.FullName $outFile -Force
 Write-Host "[3/3] Done! Exported: $outFile ($($hap.Length) bytes)"

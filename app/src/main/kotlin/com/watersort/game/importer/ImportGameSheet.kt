@@ -181,7 +181,8 @@ fun ImportGameSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val srcHint = (catalogResult as? PluginCatalogResult.Success)?.let {
-                        "源：${it.sourceLabel} · 共 ${it.plugins.size} 款"
+                        val visibleCount = it.plugins.count { p -> GamePackageManager.builtInGameIdFor(p.id, p.title) == null }
+                        "源：${it.sourceLabel} · 可扩展 $visibleCount 款（已内置游戏自动隐藏）"
                     } ?: "免重装 App，一键下载/升级新游戏"
                     Text(
                         text = srcHint,
@@ -248,7 +249,10 @@ fun ImportGameSheet(
                         }
 
                         is PluginCatalogResult.Success -> {
-                            res.plugins.forEach { entry ->
+                            val externalPlugins = res.plugins.filter { entry ->
+                                GamePackageManager.builtInGameIdFor(entry.id, entry.title) == null
+                            }
+                            externalPlugins.forEach { entry ->
                                 val local = installedById[entry.internalGameId]
                                 val hasUpdate = local != null && OtaVersionComparator.isNewer(entry.version, local.version)
                                 val isDownloadingThis = downloadingPluginId == entry.id

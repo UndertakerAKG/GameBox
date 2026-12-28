@@ -246,20 +246,21 @@ object MiniGameCatalog {
     val starwatchGame = MiniGameDescriptor(
         id = ID_STARWATCH,
         title = "星界守望",
-        subtitle = "百关音乐版 · 50种怪物 · 12首原声",
+        subtitle = "纯原生百关塔防 · 50种怪物 · 12首原声",
         category = GameCategory.BOARD,
         iconEmoji = "🏰",
         accentStart = Color(0xFF6366F1),
         accentEnd = Color(0xFFD97706),
-        hasInteractiveTutorial = false,
+        hasInteractiveTutorial = true,
         rules = listOf(
+            GameRuleStep("⚡", "100% 纯原生引擎 · 告别 HTML5", "全原生 Canvas 60/120fps 渲染 + 原生音频播放，零 WebView 开销，完美适配手机横竖屏与平板大屏！"),
             GameRuleStep("🗺️", "100 关独立地图与 12 首原声", "10 大章节 100 关每关拥有独立路线与地标；内置 12 首章节主题曲与首领战曲，支持战场点唱机自由切歌与单曲循环！"),
-            GameRuleStep("📖", "50 种怪物图鉴与 6 件遗物", "怪物阵容扩充至 50 种（护盾、治疗、分裂、闪现、复生），图鉴按章节分卷收录，并加入 6 件星界遗物！"),
+            GameRuleStep("📖", "50 种怪物图鉴与 16 种军团特性", "收录 50 种怪物（护盾、治疗、分裂、闪现、复生、虚化等），首次遭遇弹出战术提示并点亮分卷图鉴！"),
             GameRuleStep("⚔️", "战役成长与局内防御塔强化", "每过一关攻击 +1.8%，每跨一章攻速 +4.5%；局内每座塔可额外强化 3 次（+8%/次），轻松应对高难首领与无尽模式！")
         ),
         tips = listOf(
-            "手机端已升级为横屏沉浸战斗布局，点击左上角关名可暂停查看规则与下一波情报。",
-            "点击音符按钮打开音乐面板，可单曲循环或点击「跟随战场」自动切歌；原有存档 100% 自动继承！"
+            "点击顶部「情报」可暂停查看关卡规则与下一波怪物组成。",
+            "点击「♪」打开战场点唱机，可自由选曲或跟随战场自动切换首领战曲；原有进度存档 100% 自动继承！"
         )
     )
 

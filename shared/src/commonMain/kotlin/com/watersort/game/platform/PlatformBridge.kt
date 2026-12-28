@@ -54,11 +54,13 @@ expect fun monotonicTimeMillis(): Long
 
 expect fun currentSystemNanoSeed(): Long
 
-expect @Composable fun StarwatchPlatformWebView(
-    controlSizeId: String,
-    restartNonce: Int,
-    loadNativeJson: (key: String) -> String,
-    saveNativeJson: (key: String, json: String) -> Unit,
-    onSyncHubProgress: (totalStars: Int, clearedLevels: Int, endlessBest: Int, tutorialDone: Boolean) -> Unit,
-    modifier: Modifier
-)
+expect class BundledBgmPlayer() {
+    fun play(relativePath: String, volume: Float, loop: Boolean, restart: Boolean = false)
+    fun setVolume(volume: Float)
+    fun setLooping(loop: Boolean)
+    fun pause()
+    fun resume()
+    fun isPlaying(): Boolean
+    fun stop()
+    fun release()
+}

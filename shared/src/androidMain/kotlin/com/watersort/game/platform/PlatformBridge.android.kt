@@ -1,6 +1,5 @@
 package com.watersort.game.platform
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.hardware.Sensor
@@ -10,49 +9,25 @@ import android.hardware.SensorManager
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.MediaPlayer
 import android.media.SoundPool
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.Surface
-import android.view.ViewGroup
 import android.view.WindowManager
-import android.webkit.ConsoleMessage
-import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
-import java.io.ByteArrayInputStream
 import java.io.File
-import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
 import kotlin.math.sqrt
 
@@ -294,151 +269,70 @@ actual fun monotonicTimeMillis(): Long = SystemClock.elapsedRealtime()
 
 actual fun currentSystemNanoSeed(): Long = System.nanoTime()
 
-private const val STARWATCH_ASSET_PREFIX = "file:///android_asset/games/starwatch/"
+actual class BundledBgmPlayer actual constructor() {
+    private var player: MediaPlayer? = null
+    private var currentPath: String? = null
 
-private fun blockedOfflineResponse(): WebResourceResponse = WebResourceResponse(
-    "text/plain",
-    "utf-8",
-    403,
-    "Offline Sandbox Blocked",
-    emptyMap(),
-    ByteArrayInputStream("Offline mode".toByteArray(StandardCharsets.UTF_8))
-)
-
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-actual fun StarwatchPlatformWebView(
-    controlSizeId: String,
-    restartNonce: Int,
-    loadNativeJson: (key: String) -> String,
-    saveNativeJson: (key: String, json: String) -> Unit,
-    onSyncHubProgress: (totalStars: Int, clearedLevels: Int, endlessBest: Int, tutorialDone: Boolean) -> Unit,
-    modifier: Modifier
-) {
-    val mainHandler = remember { Handler(Looper.getMainLooper()) }
-    var pageLoaded by remember { mutableStateOf(false) }
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
-    val curSizeId by rememberUpdatedState(controlSizeId)
-
-    LaunchedEffect(restartNonce) {
-        if (restartNonce > 0) {
-            webViewRef?.evaluateJavascript(
-                "if (typeof window.onGameBoxRestart === 'function') { window.onGameBoxRestart(); }",
-                null
-            )
+    actual fun play(relativePath: String, volume: Float, loop: Boolean, restart: Boolean) {
+        val ctx = runCatching { AndroidPlatformContext.requireContext() }.getOrNull() ?: return
+        val vol = volume.coerceIn(0f, 1f)
+        if (!restart && currentPath == relativePath && player != null) {
+            runCatching {
+                player?.isLooping = loop
+                player?.setVolume(vol, vol)
+                if (player?.isPlaying == false) player?.start()
+            }
+            return
+        }
+        stop()
+        runCatching {
+            val afd = ctx.assets.openFd(relativePath)
+            val mp = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                afd.close()
+                isLooping = loop
+                setVolume(vol, vol)
+                prepare()
+                start()
+            }
+            player = mp
+            currentPath = relativePath
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            webViewRef?.let { wv ->
-                runCatching {
-                    wv.onPause()
-                    wv.removeJavascriptInterface("GameBoxBridge")
-                    wv.stopLoading()
-                    wv.loadUrl("about:blank")
-                    wv.destroy()
-                }
-            }
-            webViewRef = null
-        }
+    actual fun setVolume(volume: Float) {
+        val vol = volume.coerceIn(0f, 1f)
+        runCatching { player?.setVolume(vol, vol) }
     }
 
-    Box(modifier = modifier.background(Color(0xFF07171E))) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                WebView(ctx).apply {
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                    setBackgroundColor(android.graphics.Color.parseColor("#07171E"))
-                    overScrollMode = WebView.OVER_SCROLL_NEVER
-                    settings.apply {
-                        javaScriptEnabled = true
-                        domStorageEnabled = true
-                        allowFileAccess = true
-                        allowContentAccess = false
-                        @Suppress("DEPRECATION")
-                        allowFileAccessFromFileURLs = true
-                        @Suppress("DEPRECATION")
-                        allowUniversalAccessFromFileURLs = false
-                        mediaPlaybackRequiresUserGesture = false
-                        blockNetworkLoads = true
-                        cacheMode = WebSettings.LOAD_DEFAULT
-                        useWideViewPort = true
-                        loadWithOverviewMode = true
-                        setSupportZoom(false)
-                        builtInZoomControls = false
-                        displayZoomControls = false
-                    }
-                    webChromeClient = object : WebChromeClient() {
-                        override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean = true
-                    }
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                            val url = request?.url?.toString().orEmpty()
-                            return !url.startsWith(STARWATCH_ASSET_PREFIX)
-                        }
-
-                        override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
-                            val uri = request?.url ?: return blockedOfflineResponse()
-                            val scheme = uri.scheme?.lowercase()
-                            if (scheme == "data" || scheme == "blob" || scheme == "about") return null
-                            if (uri.toString().startsWith(STARWATCH_ASSET_PREFIX)) return null
-                            return blockedOfflineResponse()
-                        }
-
-                        override fun onPageFinished(view: WebView?, url: String?) {
-                            super.onPageFinished(view, url)
-                            pageLoaded = true
-                        }
-                    }
-                    addJavascriptInterface(
-                        object {
-                            @JavascriptInterface
-                            fun loadNativeJson(key: String): String = loadNativeJson.invoke(key)
-
-                            @JavascriptInterface
-                            fun saveNativeJson(key: String, json: String) {
-                                if (json.length <= 256 * 1024) saveNativeJson.invoke(key, json)
-                            }
-
-                            @JavascriptInterface
-                            fun syncHubProgress(totalStars: Int, clearedLevels: Int, endlessBest: Int, tutorialDone: Boolean) {
-                                mainHandler.post {
-                                    onSyncHubProgress(totalStars, clearedLevels, endlessBest, tutorialDone)
-                                }
-                            }
-
-                            @JavascriptInterface
-                            fun getControlSize(): String = curSizeId
-                        },
-                        "GameBoxBridge"
-                    )
-                    onResume()
-                    resumeTimers()
-                    webViewRef = this
-                    loadUrl("${STARWATCH_ASSET_PREFIX}index.html")
-                }
-            },
-            update = { wv ->
-                if (pageLoaded) {
-                    wv.evaluateJavascript(
-                        "if (typeof window.onGameBoxConfigChanged === 'function') { window.onGameBoxConfigChanged({ controlSize: '$controlSizeId' }); }",
-                        null
-                    )
-                }
-            }
-        )
-        if (!pageLoaded) {
-            Box(
-                modifier = Modifier.fillMaxSize().background(Color(0xFF07171E)),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = Color(0xFFEFCE83))
-            }
-        }
+    actual fun setLooping(loop: Boolean) {
+        runCatching { player?.isLooping = loop }
     }
+
+    actual fun pause() {
+        runCatching { if (player?.isPlaying == true) player?.pause() }
+    }
+
+    actual fun resume() {
+        runCatching { if (player?.isPlaying == false) player?.start() }
+    }
+
+    actual fun isPlaying(): Boolean = runCatching { player?.isPlaying == true }.getOrDefault(false)
+
+    actual fun stop() {
+        runCatching {
+            player?.stop()
+            player?.release()
+        }
+        player = null
+        currentPath = null
+    }
+
+    actual fun release() = stop()
 }

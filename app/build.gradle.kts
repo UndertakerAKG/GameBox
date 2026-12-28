@@ -21,8 +21,8 @@ android {
     applicationId = "com.watersort.game"
     minSdk = 24
     targetSdk = 36
-    versionCode = 18
-    versionName = "3.3.0"
+    versionCode = 19
+    versionName = "3.4.0"
   }
 
   signingConfigs {
@@ -57,7 +57,7 @@ android {
   }
   testOptions {
     unitTests.all {
-      it.jvmArgs("-Dfile.encoding=UTF-8", "-Dsun.jnu.encoding=UTF-8")
+      it.jvmArgs("-Dfile.encoding=UTF-8")
     }
   }
   buildFeatures {

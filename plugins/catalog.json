@@ -1,6 +1,6 @@
 {
   "catalogVersion": 1,
-  "updatedAt": "2026-12-26",
+  "updatedAt": "2026-12-28",
   "plugins": [
     {
       "id": "pet_link_25_native",
@@ -16,21 +16,6 @@
       "fileName": "PetLink25-v1.1.0.gbplugin",
       "accentStart": "#4ADE80",
       "accentEnd": "#16A34A"
-    },
-    {
-      "id": "starwatch_td",
-      "title": "星界守望",
-      "subtitle": "百关音乐版 · 100张独立地图 · 50种怪物 · 12首原声",
-      "version": "2.0.0",
-      "iconEmoji": "🏰",
-      "category": "board",
-      "runtimeType": "html5",
-      "sizeBytes": 21801261,
-      "changelog": "百关音乐版重磅大更新：100 关独立地图与地标、12 首章节主题曲与首领战曲（含战场点唱机）、50 种怪物分卷图鉴、6 件星界遗物、战役成长与防御塔局内 3 次强化、全新手机横屏战斗布局，原有进度存档 100% 保留！",
-      "repoPath": "plugins/packages/Starwatch-v2.0.0.zip",
-      "fileName": "Starwatch-v2.0.0.zip",
-      "accentStart": "#6366F1",
-      "accentEnd": "#D97706"
     },
     {
       "id": "space_shooter_native",
