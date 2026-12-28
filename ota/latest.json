@@ -1,13 +1,13 @@
 {
-  "tagName": "v3.3.0",
-  "versionCode": 18,
-  "title": "v3.3.0 · 《星界守望》重磅升级「百关音乐版」（100独立地图+50种怪物+12首原声）",
-  "releaseNotes": "1. 🏰 《星界守望》重磅升级「百关音乐版 v2.0.0」（内置版 + 在线插件商店同步更新！）：\n   - 🗺️ 100 张独立关卡地图：每关拥有专属路线、光影与地标组合。\n   - 🎵 12 首原声音乐 + 战场点唱机：10 章主题曲 +《破城战鼓》+《永夜龙吟》，支持自由选曲、单曲循环与「跟随战场」自动切歌！\n   - 📖 50 种怪物分卷图鉴 + 6 件星界遗物：新增护盾、治疗、分裂、闪现、复生等强敌机制。\n   - ⚔️ 战役成长 & 局内强化：每推进一关攻击 +1.8%、每跨一章攻速 +4.5%，局内防御塔支持额外强化 3 次（+8%/次）！\n   - 📱 全新手机横屏战斗布局，原有存档与星级 100% 完整继承。\n2. 📦 正式签名 Release 包（GameBox-3.3.0.apk），同时上架在线插件热更包 Starwatch-v2.0.0.zip，支持免梯子一键 OTA 更新或插件商店热更新。",
-  "apkName": "GameBox-3.3.0.apk",
-  "apkDownloadUrl": "https://gitcode.com/zeroone01/GameBox/releases/download/v3.3.0/GameBox-3.3.0.apk",
-  "fallbackApkUrl": "https://github.com/UndertakerAKG/GameBox/releases/download/v3.3.0/GameBox-3.3.0.apk",
-  "apkSizeBytes": 30671339,
-  "htmlUrl": "https://gitcode.com/zeroone01/GameBox/releases/tag/v3.3.0",
+  "tagName": "v3.4.0",
+  "versionCode": 19,
+  "title": "v3.4.0 · 《星界守望》100%纯原生重构（告别HTML5）+ 内置游戏防重复导入",
+  "releaseNotes": "1. ⚡ 《星界守望》彻底重构为 100% 纯原生引擎（零 WebView / 零 HTML5！）：\n   - 🎨 Android / iOS 全部采用纯原生 Compose Canvas 60/120fps 渲染，纯血鸿蒙 NEXT 采用纯原生 ArkTS Canvas + AVPlayer，彻底删除全部 HTML/CSS/JS 文件。\n   - 🗺️ 完整保留全部 100 关独立地图、50 种怪物（含 16 种军团特性）、4 座防御塔（3 级升级 + 3 次强化 + 70% 出售）、2 个主动魔法技能、7 步训练营、分卷怪物图鉴与 12 首原声点唱机。\n   - 💾 100% 兼容并自动继承此前所有星级、关卡、无尽纪录与图鉴进度！\n2. 🛡️ 修复已内置游戏可在插件中心重复导入的问题：\n   - 在线游戏库自动隐藏当前版本已原生内置的游戏（星界守望、宠物连连看 2.5），并移除旧版 21.8 MB 的 HTML5 星界守望插件包。\n   - 本地选包导入新增内置游戏冲突拦截，升级启动时自动清理历史重复导入副本（绝不丢失存档）。\n3. 📦 正式签名 Release 包（GameBox-3.4.0.apk）同步附带纯血鸿蒙版（GameBox-3.4.0-HarmonyOS-unsigned.hap），支持国内免梯子 GitCode 直连一键 OTA 更新！",
+  "apkName": "GameBox-3.4.0.apk",
+  "apkDownloadUrl": "https://gitcode.com/zeroone01/GameBox/releases/download/v3.4.0/GameBox-3.4.0.apk",
+  "fallbackApkUrl": "https://github.com/UndertakerAKG/GameBox/releases/download/v3.4.0/GameBox-3.4.0.apk",
+  "apkSizeBytes": 30773924,
+  "htmlUrl": "https://gitcode.com/zeroone01/GameBox/releases/tag/v3.4.0",
   "apkMirrors": [
     "https://gh-proxy.com/",
     "https://ghproxy.net/"
